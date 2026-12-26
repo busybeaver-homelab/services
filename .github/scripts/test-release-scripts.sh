@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests release-gate.sh and assemble-release.sh against throwaway git repositories.
+# Tests release workflow wiring and release scripts against throwaway git repositories.
 set -Eeuo pipefail
 
 scripts="$(cd "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
@@ -58,6 +58,16 @@ released() { [ "${status}" -eq 0 ] && grep -qx 'release=true' <<<"${out}"; }
 skipped() { [ "${status}" -eq 0 ] && grep -qx 'release=false' <<<"${out}"; }
 has_output() { grep -qx -- "$1" <<<"${out}"; }
 failed_with() { [ "${status}" -ne 0 ] && grep -qF -- "$1" "${work}/log"; }
+
+# --- manual release workflow ---
+workflows="${scripts}/../workflows"
+assert "Docker CI can be called by Release CI" yq -e '.on | has("workflow_call")' "${workflows}/docker.yaml"
+assert "manual releases call Docker CI from the same commit" yq -e \
+  '.jobs.manual_docker_ci.uses == "./.github/workflows/docker.yaml"' "${workflows}/release.yaml"
+assert "the signing job waits for manual Docker CI" yq -e \
+  '.jobs.release.needs == "manual_docker_ci"' "${workflows}/release.yaml"
+assert "manual releases require successful Docker CI" yq -e \
+  ".jobs.release.if | contains(\"needs.manual_docker_ci.result == 'success'\")" "${workflows}/release.yaml"
 
 # --- release-gate.sh ---
 new_repo
