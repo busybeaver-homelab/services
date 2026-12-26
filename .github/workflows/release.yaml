@@ -8,7 +8,7 @@ name: "Release CI"
       - completed
     branches:
       - main
-  # manual re-release, e.g. after a signing key rotation; still requires a green Docker CI push run
+  # Manual re-release, e.g. after a signing key rotation, runs Docker CI on the dispatched commit.
   workflow_dispatch:
     inputs:
       force:
@@ -26,22 +26,33 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
 
 jobs:
+  manual_docker_ci:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+    # GitHub resolves this local workflow at the caller's commit SHA.
+    uses: ./.github/workflows/docker.yaml
+
   release:
     name: "Signed Compose Release"
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # workflow_run: github.ref is always the default branch, so guard on the triggering run itself
+    needs: manual_docker_ci
+    # Check the triggering Docker run for automatic releases, where manual_docker_ci is skipped.
     if: >-
-      (github.event_name == 'workflow_run' &&
-        github.event.workflow_run.conclusion == 'success' &&
-        github.event.workflow_run.event == 'push' &&
-        github.event.workflow_run.head_branch == 'main' &&
-        github.event.workflow_run.head_repository.full_name == github.repository) ||
-      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+      !cancelled() && (
+        (github.event_name == 'workflow_run' &&
+          github.event.workflow_run.conclusion == 'success' &&
+          github.event.workflow_run.event == 'push' &&
+          github.event.workflow_run.head_branch == 'main' &&
+          github.event.workflow_run.head_repository.full_name == github.repository) ||
+        (github.event_name == 'workflow_dispatch' &&
+          github.ref == 'refs/heads/main' &&
+          needs.manual_docker_ci.result == 'success')
+      )
     environment: release
     permissions:
       contents: write # create releases
-      actions: read # workflow_dispatch: look up the Docker CI run for the commit
 
     defaults:
       run:
@@ -87,10 +98,6 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -Eeuo pipefail
-          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
-            runs="$(gh run list --workflow docker.yaml --commit "${HEAD_SHA}" --event push --status success --json databaseId --jq 'length')"
-            [ "${runs}" -gt 0 ] || { echo "::error::no successful Docker CI push run for ${HEAD_SHA}"; exit 1; }
-          fi
           LAST_TAG="$(gh release list --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq '.[0].tagName // ""')"
           export LAST_TAG
           bash .github/scripts/release-gate.sh
