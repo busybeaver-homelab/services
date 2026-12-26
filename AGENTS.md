@@ -29,6 +29,10 @@ Releases (see the README). The repository is **public**.
 
 ## GitHub Actions
 
-- Pin every action and reusable workflow to a full commit SHA with a version comment; the repository enforces it.
+- Use exact release tags for actions covered by `.github/workflows/actions.lock`. Run `gh actions-lock` after adding or
+  changing workflow dependencies and `gh actions-lock --verify` to check the generated lockfile. Commit the lockfile
+  with the workflow changes.
+- Keep external reusable workflow calls pinned to a full commit SHA with a version comment. The called repository
+  owns the lockfile for its dependencies.
 - A new third-party action must also be added to the Actions allowlist (repository and organisation settings). Only the
   owner changes settings, secrets and rulesets.
