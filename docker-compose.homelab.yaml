@@ -386,7 +386,7 @@ services:
       - ${VOLUME_BASE_DIRECTORY:?VOLUME_BASE_DIRECTORY is required}/litellm/config.yaml:/app/config.yaml:ro
     command: ["--config", "/app/config.yaml", "--port", "4000"]
     environment:
-      DATABASE_URL: "postgresql://${POSTGRES_USER:?POSTGRES_USER is required}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@postgres:5432/${POSTGRES_DB_LITELLM:?POSTGRES_DB_LITELLM is required}"
+      DATABASE_URL: "postgresql://${POSTGRES_USER:?POSTGRES_USER is required}:${POSTGRES_PASSWORD_URLENCODED:?POSTGRES_PASSWORD_URLENCODED is required}@postgres:5432/${POSTGRES_DB_LITELLM:?POSTGRES_DB_LITELLM is required}"
       LITELLM_MASTER_KEY: "${LITELLM_MASTER_KEY:?LITELLM_MASTER_KEY is required}"
       # encrypts provider credentials stored in the db. set once and NEVER change it afterwards (stored credentials become unreadable)
       LITELLM_SALT_KEY: "${LITELLM_SALT_KEY:?set LITELLM_SALT_KEY (once, never change it)}"
@@ -426,7 +426,7 @@ services:
     volumes:
       - ${VOLUME_BASE_DIRECTORY:?VOLUME_BASE_DIRECTORY is required}/open-webui/data:/app/backend/data:rw
     environment:
-      DATABASE_URL: "postgresql://${POSTGRES_USER:?POSTGRES_USER is required}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@postgres:5432/${POSTGRES_DB_OPENWEBUI:?POSTGRES_DB_OPENWEBUI is required}"
+      DATABASE_URL: "postgresql://${POSTGRES_USER:?POSTGRES_USER is required}:${POSTGRES_PASSWORD_URLENCODED:?POSTGRES_PASSWORD_URLENCODED is required}@postgres:5432/${POSTGRES_DB_OPENWEBUI:?POSTGRES_DB_OPENWEBUI is required}"
       OPENAI_API_BASE_URL: "http://litellm:4000/v1"
       # a scoped litellm virtual key (created in the litellm admin UI/API), not the master key
       OPENAI_API_KEY: "${OPEN_WEBUI_LITELLM_API_KEY:?set OPEN_WEBUI_LITELLM_API_KEY to a litellm virtual key}"

@@ -17,6 +17,12 @@ mise run format  # format all tracked files
 `git-crypt unlock` after cloning to read it. The pre-commit hook and CI fail if a file under `docs/` is staged unencrypted
 (which happens without a warning in a clone that is not unlocked).
 
+## PostgreSQL client URLs
+
+Set `POSTGRES_PASSWORD` to the raw database password and `POSTGRES_PASSWORD_URLENCODED` to the same password
+percent-encoded as a URI component. PostgreSQL uses the raw value. LiteLLM and Open WebUI use the encoded value
+in their database URLs. Update both values when rotating the database password.
+
 ## Releases
 
 Hosts deploy only from signed GitHub Releases (design: [docs/plans](docs/plans/2026-10-16-homelab-services-github-releases-design.md)).
