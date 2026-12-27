@@ -35,7 +35,7 @@ jobs:
     if: >
       github.event_name != 'pull_request_target' ||
       github.event.pull_request.head.repo.full_name == github.repository
-    uses: busybeaver/homelab-shared/.github/workflows/repository.yaml@e5bc968880ee2f22fb8b5f4b7191777cebc5fb2c # v1.1.95
+    uses: busybeaver/homelab-shared/.github/workflows/repository.yaml@663631c2e5e92a9e5571e20dbd651558ce9b038b # v1.1.183
     secrets:
       REPOSITORY_ASSISTANT_APP_ID: ${{ secrets.REPOSITORY_ASSISTANT_APP_ID }}
       REPOSITORY_ASSISTANT_PRIVATE_KEY: ${{ secrets.REPOSITORY_ASSISTANT_PRIVATE_KEY }}
