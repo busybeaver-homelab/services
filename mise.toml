@@ -16,7 +16,7 @@
 "aqua:astral-sh/uv" = "0.13.6" # installs pipx tools
 # used by the release-policy checker (.github/scripts/); preinstalled on the GitHub runners
 "aqua:jqlang/jq" = "1.8.2"
-"aqua:mikefarah/yq" = "4.54.1"
+"aqua:mikefarah/yq" = "4.55.1"
 
 [settings]
 # install pipx tools with uv, so no python/pipx setup is required
