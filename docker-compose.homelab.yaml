@@ -284,7 +284,7 @@ services:
 
   node-red:
     container_name: node-red
-    image: ghcr.io/busybeaver/homelab-packages/node-red:latest@sha256:56e8af503d07f6160379069a4201c0a1113b37b51430303c548d2b62fe0da67b
+    image: ghcr.io/busybeaver/homelab-packages/node-red:2026.12.26@sha256:56e8af503d07f6160379069a4201c0a1113b37b51430303c548d2b62fe0da67b
     networks:
       dockervlan:
         ipv4_address: "${DOCKER_VLAN_IP_PREFIX:?DOCKER_VLAN_IP_PREFIX is required}.131"
@@ -341,7 +341,7 @@ services:
 
   postgres:
     container_name: postgres
-    image: pgvector/pgvector:0.8.6-pg18-bookworm@sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a
+    image: pgvector/pgvector:0.8.6-pg18-trixie@sha256:78bf48b801e792f99e3ac62b5036fd3876e9be48afda16c1e331af1c75ceb2ff
     user: "${POSTGRES_USER_ID:?POSTGRES_USER_ID is required}:${DOCKER_USER_GROUP:?DOCKER_USER_GROUP is required}"
     <<: *hardened-security
     tmpfs:
