@@ -437,6 +437,7 @@ services:
 
     networks:
       - ai_network
+      - ts_egress
 
   open-webui:
     container_name: open-webui
