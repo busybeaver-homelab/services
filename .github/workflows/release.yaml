@@ -60,7 +60,7 @@ jobs:
 
     env:
       # renovate: datasource=github-releases depName=sigstore/cosign
-      COSIGN_VERSION: v3.1.4
+      COSIGN_VERSION: v3.1.7
       HEAD_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
       FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.force }}
 
@@ -117,7 +117,7 @@ jobs:
       - name: Cosign - Setup
         id: cosign_setup
         if: steps.release_gate.outputs.release == 'true'
-        uses: sigstore/cosign-installer@v4.1.2
+        uses: sigstore/cosign-installer@v4.1.4
         with:
           cosign-release: ${{ env.COSIGN_VERSION }}
 
