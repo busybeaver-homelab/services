@@ -117,7 +117,7 @@ jobs:
       - name: Cosign - Setup
         id: cosign_setup
         if: steps.release_gate.outputs.release == 'true'
-        uses: sigstore/cosign-installer@v4.1.2
+        uses: sigstore/cosign-installer@v4.1.4
         with:
           cosign-release: ${{ env.COSIGN_VERSION }}
 
