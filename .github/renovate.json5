@@ -7,7 +7,7 @@
   ],
   packageRules: [
     {
-      description: "Allow GHCR Docker updates without a registry release timestamp",
+      description: "GHCR does not provide release timestamps to Renovate, so allow its Docker updates without them",
       matchDatasources: ["docker"],
       matchPackageNames: ["ghcr.io/**"],
       minimumReleaseAgeBehaviour: "timestamp-optional",
