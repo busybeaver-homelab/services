@@ -341,7 +341,7 @@ services:
 
   postgres:
     container_name: postgres
-    image: pgvector/pgvector:pg18@sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a
+    image: pgvector/pgvector:0.8.6-pg18-bookworm@sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a
     user: "${POSTGRES_USER_ID:?POSTGRES_USER_ID is required}:${DOCKER_USER_GROUP:?DOCKER_USER_GROUP is required}"
     <<: *hardened-security
     tmpfs:
