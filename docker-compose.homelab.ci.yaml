@@ -48,6 +48,13 @@ services:
     entrypoint: ["tailscaled", "--tun=userspace-networking"]
     devices: []
 
+  litellm-ts:
+    # CI runs the real ingress proxy with a local namespace and no tailnet enrollment.
+    entrypoint: ["tailscaled", "--tun=userspace-networking"]
+    devices: []
+    healthcheck:
+      test: ["CMD", "test", "-S", "/var/run/tailscale/tailscaled.sock"]
+
   open-webui-ts:
     entrypoint: ["tailscaled", "--tun=userspace-networking"]
     devices: []

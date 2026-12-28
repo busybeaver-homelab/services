@@ -47,3 +47,27 @@ Hosts deploy only from signed GitHub Releases (design: [docs/plans](docs/plans/2
   requires a green `Docker CI` push run for the commit.
 - **Fix forward:** never re-mark an old release as latest; hosts reject downgrades. Commit a fix instead, which creates a
   new release.
+
+## LiteLLM over Tailscale
+
+Open WebUI uses `http://litellm:4000/v1` and its existing scoped virtual key. For tailnet clients, use the HTTPS URL
+of the LiteLLM Tailscale node on port `8443`, with `/v1` as the API base and a separate scoped virtual key per client.
+This listener serves `GET /v1/models` and `POST /v1/chat/completions` or `POST /v1/responses` on those exact paths.
+The owner's Admin UI is on port `443` at `/ui/` and also requires LiteLLM admin authentication.
+
+Before the signed release is deployed:
+
+1. Back up the LiteLLM database and preserve the existing `LITELLM_SALT_KEY`. The LiteLLM upgrade can migrate the
+   database. `STORE_MODEL_IN_DB` enables model management in the UI. Keep existing static model entries and avoid
+   creating duplicate deployments for those names in the UI.
+2. Enable tailnet HTTPS and MagicDNS, and define ownership of `tag:svc-litellm`. Grant only your user TCP `443`
+   to this tag. Grant TCP `8443` to approved API clients. Check existing wildcard grants and ACLs for unintended
+   access before enrolling the node.
+3. Set `TS_AUTHKEY_LITELLM` through the same private secret workflow used for the other sidecars. Use a
+   non-ephemeral, tag-scoped enrollment key and persist the `tailscale/litellm` state directory.
+
+After deployment, verify `tailscale serve status` in the sidecar, owner login, the API allowlist with a scoped key,
+denial of admin access from an API-only identity and an existing-model conversation from Open WebUI. When replacing
+the Tailscale container, recreate `litellm-ingress` with it so the proxy joins the new namespace. To remove ingress
+quickly, revoke the new tailnet grants or stop `litellm-ts` and `litellm-ingress`. Restore Compose changes through
+a signed fix-forward release.

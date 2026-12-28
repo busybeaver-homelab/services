@@ -391,6 +391,7 @@ services:
       # encrypts provider credentials stored in the db. set once and NEVER change it afterwards (stored credentials become unreadable)
       LITELLM_SALT_KEY: "${LITELLM_SALT_KEY:?set LITELLM_SALT_KEY (once, never change it)}"
       PRISMA_GENERATE_SKIP: "true"
+      STORE_MODEL_IN_DB: "True"
       TZ: "${TIMEZONE:?TIMEZONE is required}"
     # the image doesn't define a HEALTHCHECK. "liveliness" (sic) is litellm's actual endpoint name; urlopen raises on non-2xx, so the exit code reflects the result
     healthcheck:
@@ -415,6 +416,99 @@ services:
     networks:
       - postgres_internal
       - ai_network
+      - litellm_internal
+
+  litellm-ts:
+    container_name: litellm-ts
+    <<: *tailscale-sidecar
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY_LITELLM:?TS_AUTHKEY_LITELLM is required}
+      TS_AUTH_ONCE: "true"
+      TS_ENABLE_HEALTH_CHECK: "true"
+      # A dedicated tag keeps shared Docker grants from implicitly granting admin access.
+      TS_EXTRA_ARGS: --advertise-tags=tag:svc-litellm
+      TS_HOSTNAME: litellm
+      TS_LOCAL_ADDR_PORT: 127.0.0.1:9002
+      TS_SERVE_CONFIG: /tmp/litellm-serve.json
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "false"
+    # Keep the Serve config in the signed Compose release and support Compose 2.20.
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        cat > "$$TS_SERVE_CONFIG" <<'JSON'
+        {
+          "TCP": {"443": {"HTTPS": true}, "8443": {"HTTPS": true}},
+          "Web": {
+            "$${TS_CERT_DOMAIN}:443": {"Handlers": {"/": {"Proxy": "http://127.0.0.1:8080"}}},
+            "$${TS_CERT_DOMAIN}:8443": {"Handlers": {"/": {"Proxy": "http://127.0.0.1:8081"}}}
+          },
+          "AllowFunnel": {}
+        }
+        JSON
+        exec /usr/local/bin/containerboot
+    volumes:
+      - ${VOLUME_BASE_DIRECTORY:?VOLUME_BASE_DIRECTORY is required}/tailscale/litellm:/var/lib/tailscale:rw
+    networks:
+      - litellm_internal
+      - ts_egress
+
+  litellm-ingress:
+    image: haproxy:3.2.29-alpine@sha256:b0277d2d1dd31051fc74fe5f81b3ed1c9df10046b43a5ec3cf7eb3ce1e7a7d62
+    <<: *hardened-security
+    network_mode: service:litellm-ts
+    depends_on:
+      litellm-ts:
+        condition: service_started
+        restart: true
+      litellm:
+        condition: service_healthy
+    # Keep both HTTP listeners on the sidecar's loopback. Only Serve should reach them.
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        cat > /tmp/haproxy.cfg <<'HAPROXY'
+        global
+          maxconn 128
+
+        defaults
+          mode http
+          timeout connect 3s
+          timeout http-request 10s
+          timeout client 5m
+          timeout server 5m
+
+        resolvers docker
+          nameserver embedded 127.0.0.11:53
+          hold valid 5s
+
+        frontend admin
+          bind 127.0.0.1:8080
+          default_backend litellm
+
+        frontend inference
+          bind 127.0.0.1:8081
+          http-request allow if { method GET } { url -m str /v1/models }
+          http-request allow if { method POST } { url -m str /v1/chat/completions /v1/responses }
+          http-request deny
+          default_backend litellm
+
+        backend litellm
+          server proxy litellm:4000 resolvers docker init-addr libc,none
+        HAPROXY
+        exec haproxy -f /tmp/haproxy.cfg -db
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=8m,mode=1777
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -T 5 -O /dev/null http://127.0.0.1:8080/health/liveliness"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+    mem_limit: 64m
+    pids_limit: 32
 
   open-webui:
     container_name: open-webui
@@ -543,6 +637,9 @@ networks:
     driver: bridge
     internal: true
   postgres_internal:
+    driver: bridge
+    internal: true
+  litellm_internal:
     driver: bridge
     internal: true
   ai_network:
