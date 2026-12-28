@@ -376,7 +376,7 @@ services:
 
   litellm:
     container_name: litellm
-    image: ghcr.io/berriai/litellm-non_root:v1.103.2@sha256:bee25ffdd3952562401cd1cb844f2b925f006ea8102d719b6d311cc844594d6c
+    image: ghcr.io/berriai/litellm-non_root:1.110.4@sha256:c626bac46847bc539118c252a63c430728088e1cd0707ca39ff4ed5f7868057a
     user: "${LITELLM_USER:?LITELLM_USER is required}:${DOCKER_USER_GROUP:?DOCKER_USER_GROUP is required}"
     <<: *hardened-security
     tmpfs:
