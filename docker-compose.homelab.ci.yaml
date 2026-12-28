@@ -49,8 +49,9 @@ services:
     devices: []
 
   litellm-ts:
-    # CI checks the shared namespace without tailnet enrollment.
+    # CI checks local reachability without tailnet enrollment or a kernel tunnel.
     entrypoint: ["tailscaled", "--tun=userspace-networking"]
+    devices: []
     healthcheck:
       test: ["CMD", "test", "-S", "/var/run/tailscale/tailscaled.sock"]
 

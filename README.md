@@ -65,12 +65,17 @@ Before the signed release is deployed:
 3. Set `TS_AUTHKEY_LITELLM` and a unique `LITELLM_UI_PASSWORD` through the existing private secret workflow.
    Set `LITELLM_UI_USERNAME` if you want a username other than `admin`. Use a non-ephemeral, tag-scoped enrollment
    key and persist the `tailscale/litellm` state directory.
-4. Save the [Serve example](.github/scripts/fixtures/litellm-serve.json) as
-   `${VOLUME_BASE_DIRECTORY}/tailscale/litellm-serve/serve.json`, with the literal `${TS_CERT_DOMAIN}` placeholder.
-   The sidecar mounts this directory read-only and expands the placeholder to its tailnet DNS name.
+4. Check that the NAS has `/dev/net/tun`, as for the other kernel-mode sidecars.
 
-The userspace sidecar shares LiteLLM's network namespace and reaches the app on loopback. After deployment,
-verify `tailscale serve status` in the sidecar, owner login, the API with a scoped key, and an existing-model
-conversation from Open WebUI. Use normal Compose dependency handling when recreating LiteLLM so its sidecar joins
-the new namespace. To remove ingress quickly, revoke the new tailnet grant or stop `litellm-ts`. Restore Compose
-changes through a signed fix-forward release.
+After the sidecar enrolls, configure Serve once on the NAS:
+
+```sh
+docker exec litellm-ts tailscale serve --bg --https=443 http://127.0.0.1:4000
+docker exec litellm-ts tailscale serve status
+```
+
+Serve persists in `tailscale/litellm` across restarts. Rerun the setup command if the node state is replaced.
+Verify owner login, the API with a scoped key, and an existing-model conversation from Open WebUI. Use normal
+Compose dependency handling when recreating LiteLLM so its sidecar joins the new namespace. To remove ingress
+quickly, revoke the new tailnet grant or stop `litellm-ts`. Restore Compose changes through a signed fix-forward
+release.

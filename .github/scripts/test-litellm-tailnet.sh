@@ -8,8 +8,6 @@ compose=(docker compose --env-file .env.ci -f docker-compose.homelab.yaml)
 
 if [[ ${1:-} == --runtime ]]; then
   compose+=(-f docker-compose.homelab.ci.yaml)
-  "${compose[@]}" exec -T litellm-ts cat /etc/tailscale/serve/serve.json |
-    cmp .github/scripts/fixtures/litellm-serve.json -
   # The sidecar reaches LiteLLM over loopback in the shared network namespace.
   "${compose[@]}" exec -T litellm-ts wget -q -O /dev/null -T 5 http://127.0.0.1:4000/ui/
   api_status=$(
@@ -71,26 +69,20 @@ if ! "${compose[@]}" config --format json | jq -e '
   $s["litellm-ts"].network_mode == "service:litellm" and
   $s["litellm-ts"].depends_on.litellm.condition == "service_healthy" and
   $s["litellm-ts"].depends_on.litellm.restart == true and
-  $s["litellm-ts"].environment.TS_USERSPACE == "true" and
-  (($s["litellm-ts"].devices // []) == []) and
-  (($s["litellm-ts"].cap_add // []) == []) and
+  $s["litellm-ts"].environment.TS_USERSPACE == "false" and
+  ($s["litellm-ts"].devices | length == 1) and
+  $s["litellm-ts"].devices == $s["open-webui-ts"].devices and
+  ($s["litellm-ts"].cap_add | sort) == ["NET_ADMIN", "NET_RAW"] and
   $s["litellm-ts"].cap_drop == ["ALL"] and
   $s["litellm-ts"].environment.TS_EXTRA_ARGS == "--advertise-tags=tag:svc-litellm --accept-dns=false" and
   $s["litellm-ts"].entrypoint == null and $s["litellm-ts"].command == null and
-  $s["litellm-ts"].environment.TS_SERVE_CONFIG == "/etc/tailscale/serve/serve.json" and
-  any($s["litellm-ts"].volumes[];
-    .type == "bind" and .target == "/etc/tailscale/serve" and .read_only == true and
-    (.source | endswith("/tailscale/litellm-serve"))) and
+  ($s["litellm-ts"].environment | has("TS_SERVE_CONFIG") | not) and
+  $s["litellm-ts"].environment.TS_STATE_DIR == "/var/lib/tailscale" and
+  ($s["litellm-ts"].volumes | length == 1 and
+    (.[0] | .type == "bind" and .target == "/var/lib/tailscale" and (.read_only != true) and
+      (.source | endswith("/tailscale/litellm")))) and
   ($s | [.litellm, .["litellm-ts"]] | all(.[]; (.ports // []) == []))
 ' >/dev/null; then
   printf '%s\n' 'LiteLLM ingress isolation or the existing Open WebUI path is missing from the release.' >&2
   exit 1
 fi
-
-jq -e --arg domain '${TS_CERT_DOMAIN}' '
-  .TCP == {"443": {"HTTPS": true}} and
-  .AllowFunnel == {} and
-  .Web == {
-    ($domain + ":443"): {"Handlers": {"/": {"Proxy": "http://127.0.0.1:4000"}}}
-  }
-' .github/scripts/fixtures/litellm-serve.json >/dev/null
