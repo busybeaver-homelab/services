@@ -55,6 +55,10 @@ of the LiteLLM Tailscale node on port `8443`, with `/v1` as the API base and a s
 This listener serves `GET /v1/models` and `POST /v1/chat/completions` or `POST /v1/responses` on those exact paths.
 The owner's Admin UI is on port `443` at `/ui/` and also requires LiteLLM admin authentication.
 
+Tailscale Serve terminates HTTPS and forwards to HAProxy on the sidecar's loopback. HAProxy reaches LiteLLM over
+`litellm_internal` and restricts the inference listener to the routes above. The existing `ai_network` carries
+Open WebUI's direct connection to LiteLLM.
+
 Before the signed release is deployed:
 
 1. Back up the LiteLLM database and preserve the existing `LITELLM_SALT_KEY`. The LiteLLM upgrade can migrate the
@@ -65,6 +69,10 @@ Before the signed release is deployed:
    access before enrolling the node.
 3. Set `TS_AUTHKEY_LITELLM` through the same private secret workflow used for the other sidecars. Use a
    non-ephemeral, tag-scoped enrollment key and persist the `tailscale/litellm` state directory.
+4. Save the [Serve example](.github/scripts/fixtures/litellm-serve.json) as
+   `${VOLUME_BASE_DIRECTORY}/tailscale/litellm-serve/serve.json`, with the literal `${TS_CERT_DOMAIN}` placeholders.
+   The sidecar mounts this directory read-only and expands the placeholders to its tailnet DNS name. Keep the file
+   available before the signed release deploys. The separate `tailscale/litellm` directory holds writable node state.
 
 After deployment, verify `tailscale serve status` in the sidecar, owner login, the API allowlist with a scoped key,
 denial of admin access from an API-only identity and an existing-model conversation from Open WebUI. When replacing

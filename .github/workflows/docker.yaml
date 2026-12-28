@@ -97,6 +97,8 @@ jobs:
           mkdir -p ./volumes/litellm
           mkdir -p ./volumes/postgres/data ./volumes/postgres/init
           mkdir -p ./volumes/tailscale/open-webui
+          mkdir -p ./volumes/tailscale/litellm-serve
+          cp .github/scripts/fixtures/litellm-serve.json ./volumes/tailscale/litellm-serve/serve.json
 
           # Create Postgres init script for multiple databases
           cat <<'PGINIT' > ./volumes/postgres/init/01-init-databases.sql

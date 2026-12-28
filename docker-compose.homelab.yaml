@@ -429,27 +429,12 @@ services:
       TS_EXTRA_ARGS: --advertise-tags=tag:svc-litellm
       TS_HOSTNAME: litellm
       TS_LOCAL_ADDR_PORT: 127.0.0.1:9002
-      TS_SERVE_CONFIG: /tmp/litellm-serve.json
+      TS_SERVE_CONFIG: /etc/tailscale/serve/serve.json
       TS_STATE_DIR: /var/lib/tailscale
       TS_USERSPACE: "false"
-    # Keep the Serve config in the signed Compose release and support Compose 2.20.
-    entrypoint:
-      - /bin/sh
-      - -ec
-      - |
-        cat > "$$TS_SERVE_CONFIG" <<'JSON'
-        {
-          "TCP": {"443": {"HTTPS": true}, "8443": {"HTTPS": true}},
-          "Web": {
-            "$${TS_CERT_DOMAIN}:443": {"Handlers": {"/": {"Proxy": "http://127.0.0.1:8080"}}},
-            "$${TS_CERT_DOMAIN}:8443": {"Handlers": {"/": {"Proxy": "http://127.0.0.1:8081"}}}
-          },
-          "AllowFunnel": {}
-        }
-        JSON
-        exec /usr/local/bin/containerboot
     volumes:
       - ${VOLUME_BASE_DIRECTORY:?VOLUME_BASE_DIRECTORY is required}/tailscale/litellm:/var/lib/tailscale:rw
+      - ${VOLUME_BASE_DIRECTORY:?VOLUME_BASE_DIRECTORY is required}/tailscale/litellm-serve:/etc/tailscale/serve:ro
     networks:
       - litellm_internal
       - ts_egress

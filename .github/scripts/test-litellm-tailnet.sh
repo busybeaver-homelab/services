@@ -8,6 +8,8 @@ compose=(docker compose --env-file .env.ci -f docker-compose.homelab.yaml)
 
 if [[ ${1:-} == --runtime ]]; then
   compose+=(-f docker-compose.homelab.ci.yaml)
+  "${compose[@]}" exec -T litellm-ts cat /etc/tailscale/serve/serve.json |
+    cmp .github/scripts/fixtures/litellm-serve.json -
   status() {
     "${compose[@]}" exec -T litellm-ingress wget -S -O /dev/null -T 5 "$@" 2>&1 |
       awk '/HTTP\/[0-9.]+ [1-5][0-9][0-9]/ { sub(/^.*HTTP\/[0-9.]+ /, ""); status = $1 } END { if (status) print status; else exit 1 }'
@@ -59,11 +61,11 @@ if ! "${compose[@]}" config --format json | jq -e '
   .networks.litellm_internal.internal == true and
   ($s["litellm-ts"].networks | keys == ["litellm_internal", "ts_egress"]) and
   $s["litellm-ts"].environment.TS_EXTRA_ARGS == "--advertise-tags=tag:svc-litellm" and
-  ($s["litellm-ts"].entrypoint[2] | split("\nJSON\n")[0] |
-    split("\n")[1:] | join("\n") | fromjson |
-    .TCP == {"443": {"HTTPS": true}, "8443": {"HTTPS": true}} and
-    .AllowFunnel == {} and
-    ([.Web[].Handlers["/"].Proxy] | sort) == ["http://127.0.0.1:8080", "http://127.0.0.1:8081"]) and
+  $s["litellm-ts"].entrypoint == null and $s["litellm-ts"].command == null and
+  $s["litellm-ts"].environment.TS_SERVE_CONFIG == "/etc/tailscale/serve/serve.json" and
+  any($s["litellm-ts"].volumes[];
+    .type == "bind" and .target == "/etc/tailscale/serve" and .read_only == true and
+    (.source | endswith("/tailscale/litellm-serve"))) and
   $s["litellm-ingress"].network_mode == "service:litellm-ts" and
   $s["litellm-ingress"].depends_on["litellm-ts"].restart == true and
   ($s | [.litellm, .["litellm-ts"], .["litellm-ingress"]] | all(.[]; (.ports // []) == []))
@@ -71,3 +73,12 @@ if ! "${compose[@]}" config --format json | jq -e '
   printf '%s\n' 'LiteLLM ingress isolation or the existing Open WebUI path is missing from the release.' >&2
   exit 1
 fi
+
+jq -e --arg domain '${TS_CERT_DOMAIN}' '
+  .TCP == {"443": {"HTTPS": true}, "8443": {"HTTPS": true}} and
+  .AllowFunnel == {} and
+  .Web == {
+    ($domain + ":443"): {"Handlers": {"/": {"Proxy": "http://127.0.0.1:8080"}}},
+    ($domain + ":8443"): {"Handlers": {"/": {"Proxy": "http://127.0.0.1:8081"}}}
+  }
+' .github/scripts/fixtures/litellm-serve.json >/dev/null
