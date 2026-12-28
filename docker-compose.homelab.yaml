@@ -426,8 +426,7 @@ services:
       TS_AUTHKEY: ${TS_AUTHKEY_LITELLM:?TS_AUTHKEY_LITELLM is required}
       TS_AUTH_ONCE: "true"
       TS_ENABLE_HEALTH_CHECK: "true"
-      # A dedicated tag keeps shared Docker grants from implicitly granting admin access.
-      TS_EXTRA_ARGS: --advertise-tags=tag:svc-litellm
+      TS_EXTRA_ARGS: --advertise-tags=tag:type-docker,tag:hosting-onpremise,tag:svc-litellm
       TS_HOSTNAME: litellm
       TS_LOCAL_ADDR_PORT: 127.0.0.1:9002
       TS_STATE_DIR: /var/lib/tailscale
