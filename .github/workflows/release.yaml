@@ -60,7 +60,7 @@ jobs:
 
     env:
       # renovate: datasource=github-releases depName=sigstore/cosign
-      COSIGN_VERSION: v3.1.4
+      COSIGN_VERSION: v3.1.7
       HEAD_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
       FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.force }}
 
