@@ -74,7 +74,7 @@ if ! "${compose[@]}" config --format json | jq -e '
   $s["litellm-ts"].devices == $s["open-webui-ts"].devices and
   ($s["litellm-ts"].cap_add | sort) == ["NET_ADMIN", "NET_RAW"] and
   $s["litellm-ts"].cap_drop == ["ALL"] and
-  $s["litellm-ts"].environment.TS_EXTRA_ARGS == "--advertise-tags=tag:svc-litellm --accept-dns=false" and
+  $s["litellm-ts"].environment.TS_EXTRA_ARGS == "--advertise-tags=tag:svc-litellm" and
   $s["litellm-ts"].entrypoint == null and $s["litellm-ts"].command == null and
   ($s["litellm-ts"].environment | has("TS_SERVE_CONFIG") | not) and
   $s["litellm-ts"].environment.TS_STATE_DIR == "/var/lib/tailscale" and

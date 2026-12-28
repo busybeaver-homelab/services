@@ -422,24 +422,25 @@ services:
   litellm-ts:
     container_name: litellm-ts
     <<: *tailscale-sidecar
-    # Serve reaches LiteLLM on loopback in the shared network namespace.
-    network_mode: service:litellm
-    depends_on:
-      litellm:
-        condition: service_healthy
-        restart: true
     environment:
       TS_AUTHKEY: ${TS_AUTHKEY_LITELLM:?TS_AUTHKEY_LITELLM is required}
       TS_AUTH_ONCE: "true"
       TS_ENABLE_HEALTH_CHECK: "true"
       # A dedicated tag keeps shared Docker grants from implicitly granting admin access.
-      TS_EXTRA_ARGS: --advertise-tags=tag:svc-litellm --accept-dns=false
+      TS_EXTRA_ARGS: --advertise-tags=tag:svc-litellm
       TS_HOSTNAME: litellm
       TS_LOCAL_ADDR_PORT: 127.0.0.1:9002
       TS_STATE_DIR: /var/lib/tailscale
       TS_USERSPACE: "false"
     volumes:
       - ${VOLUME_BASE_DIRECTORY:?VOLUME_BASE_DIRECTORY is required}/tailscale/litellm:/var/lib/tailscale:rw
+
+    # Serve reaches LiteLLM on loopback in the shared network namespace.
+    network_mode: service:litellm
+    depends_on:
+      litellm:
+        condition: service_healthy
+        restart: true
 
   open-webui:
     container_name: open-webui
