@@ -47,3 +47,46 @@ Hosts deploy only from signed GitHub Releases (design: [docs/plans](docs/plans/2
   requires a green `Docker CI` push run for the commit.
 - **Fix forward:** never re-mark an old release as latest; hosts reject downgrades. Commit a fix instead, which creates a
   new release.
+
+## LiteLLM over Tailscale
+
+The owner-only Tailscale Serve endpoint on HTTPS port `443` serves the LiteLLM Admin UI at `/ui/` and the API
+under `/v1`. Sign in to the Admin UI with the LiteLLM username and password. Use a scoped LiteLLM virtual key
+for each API client. Open WebUI uses `http://litellm:4000/v1` and its existing scoped virtual key.
+
+Before the signed release is deployed:
+
+1. Back up the LiteLLM database and preserve the existing `LITELLM_SALT_KEY`. The LiteLLM upgrade can migrate the
+   database. `STORE_MODEL_IN_DB` enables model management in the UI. Keep existing static model entries and avoid
+   creating duplicate deployments for those names in the UI.
+2. Enable tailnet HTTPS and MagicDNS, and define ownership of `tag:svc-litellm`. Grant only your user TCP `443`
+   to this tag because the same HTTPS endpoint serves the UI and API. Before enrollment, review all grants and ACLs
+   matching `tag:svc-litellm`, `tag:type-docker`, `tag:hosting-onpremise`, or wildcard destinations. The effective
+   policy must allow only your user on TCP `443` and block direct TCP `4000` access.
+3. Set `TS_AUTHKEY_LITELLM` and a unique `LITELLM_UI_PASSWORD` through the existing private secret workflow.
+   Set `LITELLM_UI_USERNAME` if you want a username other than `admin`. Use a non-ephemeral enrollment key with all
+   three advertised tags and persist the `tailscale/litellm` state directory.
+4. Check that the NAS has `/dev/net/tun`, as for the other kernel-mode sidecars.
+
+After enrollment, verify the node has all three tags and check its effective port access. Configure Serve once on
+the NAS by writing the JSON into the existing state volume:
+
+```sh
+docker exec -i litellm-ts sh -ec 'umask 077; cat > "${TS_SERVE_CONFIG}.tmp"; mv "${TS_SERVE_CONFIG}.tmp" "$TS_SERVE_CONFIG"' <<'JSON'
+{
+  "TCP": { "443": { "HTTPS": true } },
+  "Web": {
+    "${TS_CERT_DOMAIN}:443": {
+      "Handlers": { "/": { "Proxy": "http://litellm:4000" } }
+    }
+  },
+  "AllowFunnel": {}
+}
+JSON
+docker exec litellm-ts tailscale serve status
+```
+
+The sidecar loads the file from its state volume and resolves `litellm` over `ai_network`. Keep the literal
+`${TS_CERT_DOMAIN}` placeholder, which Tailscale expands after enrollment. Verify owner login, the API with a scoped
+key, and an existing-model conversation from Open WebUI. To remove ingress quickly, revoke the new tailnet grant
+or stop `litellm-ts`. Restore Compose changes through a signed fix-forward release.

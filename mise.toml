@@ -43,7 +43,7 @@ run = 'oxfmt --check --no-error-on-unmatched-pattern $(bash .github/scripts/plai
 
 [tasks."check:compose"]
 description = "Validate the compose files with the CI environment"
-run = "bash .github/scripts/test-compose-database-urls.sh"
+run = ["bash .github/scripts/test-compose-database-urls.sh", "bash .github/scripts/test-litellm-tailnet.sh"]
 
 [tasks."check:release"]
 description = "Test the release scripts and check every release target (docker-compose.<target>.yaml) against the release policy"

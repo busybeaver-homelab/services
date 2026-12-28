@@ -376,7 +376,7 @@ services:
 
   litellm:
     container_name: litellm
-    image: ghcr.io/berriai/litellm-non_root:v1.103.2@sha256:bee25ffdd3952562401cd1cb844f2b925f006ea8102d719b6d311cc844594d6c
+    image: ghcr.io/berriai/litellm:v1.115.1@sha256:77a5829661ef3bcf03ba661ce9e59668ceaab6e1d1dc6dc52b14811209c43110
     user: "${LITELLM_USER:?LITELLM_USER is required}:${DOCKER_USER_GROUP:?DOCKER_USER_GROUP is required}"
     <<: *hardened-security
     tmpfs:
@@ -391,6 +391,9 @@ services:
       # encrypts provider credentials stored in the db. set once and NEVER change it afterwards (stored credentials become unreadable)
       LITELLM_SALT_KEY: "${LITELLM_SALT_KEY:?set LITELLM_SALT_KEY (once, never change it)}"
       PRISMA_GENERATE_SKIP: "true"
+      STORE_MODEL_IN_DB: "True"
+      UI_USERNAME: "${LITELLM_UI_USERNAME:-admin}"
+      UI_PASSWORD: "${LITELLM_UI_PASSWORD:?LITELLM_UI_PASSWORD is required}"
       TZ: "${TIMEZONE:?TIMEZONE is required}"
     # the image doesn't define a HEALTHCHECK. "liveliness" (sic) is litellm's actual endpoint name; urlopen raises on non-2xx, so the exit code reflects the result
     healthcheck:
@@ -415,6 +418,26 @@ services:
     networks:
       - postgres_internal
       - ai_network
+
+  litellm-ts:
+    container_name: litellm-ts
+    <<: *tailscale-sidecar
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY_LITELLM:?TS_AUTHKEY_LITELLM is required}
+      TS_AUTH_ONCE: "true"
+      TS_ENABLE_HEALTH_CHECK: "true"
+      TS_EXTRA_ARGS: --advertise-tags=tag:type-docker,tag:hosting-onpremise,tag:svc-litellm
+      TS_HOSTNAME: litellm
+      TS_LOCAL_ADDR_PORT: 127.0.0.1:9002
+      TS_SERVE_CONFIG: /var/lib/tailscale/serve.json
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "false"
+    volumes:
+      - ${VOLUME_BASE_DIRECTORY:?VOLUME_BASE_DIRECTORY is required}/tailscale/litellm:/var/lib/tailscale:rw
+
+    networks:
+      - ai_network
+      - ts_egress
 
   open-webui:
     container_name: open-webui
