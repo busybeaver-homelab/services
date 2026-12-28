@@ -67,7 +67,7 @@ if ! "${compose[@]}" config --format json | jq -e '
   ($s | has("litellm-ingress") | not) and
   (.networks | has("litellm_internal") | not) and
   $s["litellm-ts"].network_mode == null and
-  ($s["litellm-ts"].networks | keys == ["ai_network"]) and
+  ($s["litellm-ts"].networks | keys == ["ai_network", "ts_egress"]) and
   $s["litellm-ts"].environment.TS_USERSPACE == "false" and
   ($s["litellm-ts"].devices | length == 1) and
   $s["litellm-ts"].devices == $s["open-webui-ts"].devices and
