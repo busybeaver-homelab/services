@@ -68,15 +68,25 @@ Before the signed release is deployed:
    three advertised tags and persist the `tailscale/litellm` state directory.
 4. Check that the NAS has `/dev/net/tun`, as for the other kernel-mode sidecars.
 
-After enrollment, verify the node has all three tags and check its effective port access. Configure Serve once on the NAS:
+After enrollment, verify the node has all three tags and check its effective port access. Configure Serve once on
+the NAS by writing the JSON into the existing state volume:
 
 ```sh
-docker exec litellm-ts tailscale serve --bg --https=443 http://127.0.0.1:4000
+docker exec -i litellm-ts sh -ec 'umask 077; cat > "${TS_SERVE_CONFIG}.tmp"; mv "${TS_SERVE_CONFIG}.tmp" "$TS_SERVE_CONFIG"' <<'JSON'
+{
+  "TCP": { "443": { "HTTPS": true } },
+  "Web": {
+    "${TS_CERT_DOMAIN}:443": {
+      "Handlers": { "/": { "Proxy": "http://litellm:4000" } }
+    }
+  },
+  "AllowFunnel": {}
+}
+JSON
 docker exec litellm-ts tailscale serve status
 ```
 
-Serve persists in `tailscale/litellm` across restarts. Rerun the setup command if the node state is replaced.
-Verify owner login, the API with a scoped key, and an existing-model conversation from Open WebUI. Use normal
-Compose dependency handling when recreating LiteLLM so its sidecar joins the new namespace. To remove ingress
-quickly, revoke the new tailnet grant or stop `litellm-ts`. Restore Compose changes through a signed fix-forward
-release.
+The sidecar loads the file from its state volume and resolves `litellm` over `ai_network`. Keep the literal
+`${TS_CERT_DOMAIN}` placeholder, which Tailscale expands after enrollment. Verify owner login, the API with a scoped
+key, and an existing-model conversation from Open WebUI. To remove ingress quickly, revoke the new tailnet grant
+or stop `litellm-ts`. Restore Compose changes through a signed fix-forward release.

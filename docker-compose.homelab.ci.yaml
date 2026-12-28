@@ -49,7 +49,7 @@ services:
     devices: []
 
   litellm-ts:
-    # CI checks local reachability without tailnet enrollment or a kernel tunnel.
+    # CI checks Docker-network reachability without tailnet enrollment or a kernel tunnel.
     entrypoint: ["tailscaled", "--tun=userspace-networking"]
     devices: []
     healthcheck:

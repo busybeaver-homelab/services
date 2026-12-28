@@ -8,11 +8,11 @@ compose=(docker compose --env-file .env.ci -f docker-compose.homelab.yaml)
 
 if [[ ${1:-} == --runtime ]]; then
   compose+=(-f docker-compose.homelab.ci.yaml)
-  # The sidecar reaches LiteLLM over loopback in the shared network namespace.
-  "${compose[@]}" exec -T litellm-ts wget -q -O /dev/null -T 5 http://127.0.0.1:4000/ui/
+  # Serve resolves the LiteLLM service name on the shared Docker bridge.
+  "${compose[@]}" exec -T litellm-ts wget -q -O /dev/null -T 5 http://litellm:4000/ui/
   api_status=$(
     "${compose[@]}" exec -T litellm-ts \
-      wget -S -O /dev/null -T 5 http://127.0.0.1:4000/v1/models 2>&1 || true
+      wget -S -O /dev/null -T 5 http://litellm:4000/v1/models 2>&1 || true
   )
   if [[ $api_status != *'HTTP/1.1 401 '* ]]; then
     printf '%s\n' 'LiteLLM must reject API calls without a key.' >&2
@@ -66,9 +66,8 @@ if ! "${compose[@]}" config --format json | jq -e '
   ($s.litellm.environment.UI_PASSWORD != $s.litellm.environment.LITELLM_MASTER_KEY) and
   ($s | has("litellm-ingress") | not) and
   (.networks | has("litellm_internal") | not) and
-  $s["litellm-ts"].network_mode == "service:litellm" and
-  $s["litellm-ts"].depends_on.litellm.condition == "service_healthy" and
-  $s["litellm-ts"].depends_on.litellm.restart == true and
+  $s["litellm-ts"].network_mode == null and
+  ($s["litellm-ts"].networks | keys == ["ai_network"]) and
   $s["litellm-ts"].environment.TS_USERSPACE == "false" and
   ($s["litellm-ts"].devices | length == 1) and
   $s["litellm-ts"].devices == $s["open-webui-ts"].devices and
@@ -76,7 +75,7 @@ if ! "${compose[@]}" config --format json | jq -e '
   $s["litellm-ts"].cap_drop == ["ALL"] and
   $s["litellm-ts"].environment.TS_EXTRA_ARGS == "--advertise-tags=tag:type-docker,tag:hosting-onpremise,tag:svc-litellm" and
   $s["litellm-ts"].entrypoint == null and $s["litellm-ts"].command == null and
-  ($s["litellm-ts"].environment | has("TS_SERVE_CONFIG") | not) and
+  $s["litellm-ts"].environment.TS_SERVE_CONFIG == "/var/lib/tailscale/serve.json" and
   $s["litellm-ts"].environment.TS_STATE_DIR == "/var/lib/tailscale" and
   ($s["litellm-ts"].volumes | length == 1 and
     (.[0] | .type == "bind" and .target == "/var/lib/tailscale" and (.read_only != true) and
