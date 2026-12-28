@@ -1,12 +1,17 @@
 {
   extends: [
-    ":pinGitHubActionDigests",
     "github>busybeaver/homelab-shared//.github/renovate.json5",
     ":docker",
     "docker:pinDigests",
     "docker:enableMajor",
   ],
   packageRules: [
+    {
+      description: "GHCR does not provide release timestamps to Renovate, so allow its Docker updates without them",
+      matchDatasources: ["docker"],
+      matchPackageNames: ["ghcr.io/**"],
+      minimumReleaseAgeBehaviour: "timestamp-optional",
+    },
     // override shared config
     {
       description: "Major updates from the own packages repo",
