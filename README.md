@@ -50,14 +50,9 @@ Hosts deploy only from signed GitHub Releases (design: [docs/plans](docs/plans/2
 
 ## LiteLLM over Tailscale
 
-Open WebUI uses `http://litellm:4000/v1` and its existing scoped virtual key. For tailnet clients, use the HTTPS URL
-of the LiteLLM Tailscale node on port `8443`, with `/v1` as the API base and a separate scoped virtual key per client.
-This listener serves `GET /v1/models` and `POST /v1/chat/completions` or `POST /v1/responses` on those exact paths.
-The owner's Admin UI is on port `443` at `/ui/` and also requires LiteLLM admin authentication.
-
-Tailscale Serve terminates HTTPS and forwards to HAProxy on the sidecar's loopback. HAProxy reaches LiteLLM over
-`litellm_internal` and restricts the inference listener to the routes above. The existing `ai_network` carries
-Open WebUI's direct connection to LiteLLM.
+The owner-only Tailscale Serve endpoint on HTTPS port `443` serves the LiteLLM Admin UI at `/ui/` and the API
+under `/v1`. Sign in to the Admin UI with the LiteLLM username and password. Use a scoped LiteLLM virtual key
+for each API client. Open WebUI uses `http://litellm:4000/v1` and its existing scoped virtual key.
 
 Before the signed release is deployed:
 
@@ -65,17 +60,17 @@ Before the signed release is deployed:
    database. `STORE_MODEL_IN_DB` enables model management in the UI. Keep existing static model entries and avoid
    creating duplicate deployments for those names in the UI.
 2. Enable tailnet HTTPS and MagicDNS, and define ownership of `tag:svc-litellm`. Grant only your user TCP `443`
-   to this tag. Grant TCP `8443` to approved API clients. Check existing wildcard grants and ACLs for unintended
-   access before enrolling the node.
-3. Set `TS_AUTHKEY_LITELLM` through the same private secret workflow used for the other sidecars. Use a
-   non-ephemeral, tag-scoped enrollment key and persist the `tailscale/litellm` state directory.
+   to this tag because the same HTTPS endpoint serves the UI and API. Check existing wildcard grants and ACLs
+   for unintended access before enrolling the node.
+3. Set `TS_AUTHKEY_LITELLM` and a unique `LITELLM_UI_PASSWORD` through the existing private secret workflow.
+   Set `LITELLM_UI_USERNAME` if you want a username other than `admin`. Use a non-ephemeral, tag-scoped enrollment
+   key and persist the `tailscale/litellm` state directory.
 4. Save the [Serve example](.github/scripts/fixtures/litellm-serve.json) as
-   `${VOLUME_BASE_DIRECTORY}/tailscale/litellm-serve/serve.json`, with the literal `${TS_CERT_DOMAIN}` placeholders.
-   The sidecar mounts this directory read-only and expands the placeholders to its tailnet DNS name. Keep the file
-   available before the signed release deploys. The separate `tailscale/litellm` directory holds writable node state.
+   `${VOLUME_BASE_DIRECTORY}/tailscale/litellm-serve/serve.json`, with the literal `${TS_CERT_DOMAIN}` placeholder.
+   The sidecar mounts this directory read-only and expands the placeholder to its tailnet DNS name.
 
-After deployment, verify `tailscale serve status` in the sidecar, owner login, the API allowlist with a scoped key,
-denial of admin access from an API-only identity and an existing-model conversation from Open WebUI. When replacing
-the Tailscale container, recreate `litellm-ingress` with it so the proxy joins the new namespace. To remove ingress
-quickly, revoke the new tailnet grants or stop `litellm-ts` and `litellm-ingress`. Restore Compose changes through
-a signed fix-forward release.
+The userspace sidecar shares LiteLLM's network namespace and reaches the app on loopback. After deployment,
+verify `tailscale serve status` in the sidecar, owner login, the API with a scoped key, and an existing-model
+conversation from Open WebUI. Use normal Compose dependency handling when recreating LiteLLM so its sidecar joins
+the new namespace. To remove ingress quickly, revoke the new tailnet grant or stop `litellm-ts`. Restore Compose
+changes through a signed fix-forward release.

@@ -10,34 +10,39 @@ if [[ ${1:-} == --runtime ]]; then
   compose+=(-f docker-compose.homelab.ci.yaml)
   "${compose[@]}" exec -T litellm-ts cat /etc/tailscale/serve/serve.json |
     cmp .github/scripts/fixtures/litellm-serve.json -
-  status() {
-    "${compose[@]}" exec -T litellm-ingress wget -S -O /dev/null -T 5 "$@" 2>&1 |
-      awk '/HTTP\/[0-9.]+ [1-5][0-9][0-9]/ { sub(/^.*HTTP\/[0-9.]+ /, ""); status = $1 } END { if (status) print status; else exit 1 }'
-  }
+  # The sidecar reaches LiteLLM over loopback in the shared network namespace.
+  "${compose[@]}" exec -T litellm-ts wget -q -O /dev/null -T 5 http://127.0.0.1:4000/ui/
+  api_status=$(
+    "${compose[@]}" exec -T litellm-ts \
+      wget -S -O /dev/null -T 5 http://127.0.0.1:4000/v1/models 2>&1 || true
+  )
+  if [[ $api_status != *'HTTP/1.1 401 '* ]]; then
+    printf '%s\n' 'LiteLLM must reject API calls without a key.' >&2
+    exit 1
+  fi
+  "${compose[@]}" exec -T litellm python3 -c '
+import json
+import os
+import urllib.error
+import urllib.request
 
-  expect_status() {
-    local expected=$1 actual
-    shift
-    actual=$(status "$@" || true)
-    if [[ $actual != "$expected" ]]; then
-      printf 'Expected HTTP %s, got %s for %s\n' "$expected" "${actual:-no response}" "$*" >&2
-      return 1
-    fi
-  }
+def login(password):
+    request = urllib.request.Request(
+        "http://127.0.0.1:4000/v2/login",
+        data=json.dumps({"username": os.environ["UI_USERNAME"], "password": password}).encode(),
+        headers={"Content-Type": "application/json"},
+    )
+    return urllib.request.urlopen(request, timeout=5)
 
-  admin=http://127.0.0.1:8080
-  api=http://127.0.0.1:8081
-  expect_status 200 "$admin/ui/"
-  expect_status 401 "$api/v1/models"
-  expect_status 401 --post-data='{}' "$api/v1/chat/completions"
-  expect_status 401 --post-data='{}' "$api/v1/responses"
-  expect_status 403 "$api/ui/"
-  expect_status 403 "$api/health/liveliness"
-  expect_status 403 "$api/v1/models/"
-  expect_status 403 "$api/v1/models?unexpected=1"
-  expect_status 403 --post-data='{}' "$api/v1/models"
-  expect_status 403 --post-data='{}' "$api/key/generate"
-  expect_status 403 "$api/v1/responses"
+with login(os.environ["UI_PASSWORD"]) as response:
+    assert response.status == 200 and json.load(response)["token"]
+
+try:
+    with login(os.environ["LITELLM_MASTER_KEY"]):
+        raise AssertionError("The master key must not substitute for the configured UI password")
+except urllib.error.HTTPError as error:
+    assert error.code == 401, error.code
+'
   # Exercise the existing address from Open WebUI's own network namespace.
   "${compose[@]}" exec -T open-webui python3 -c '
 import os
@@ -56,29 +61,36 @@ if ! "${compose[@]}" config --format json | jq -e '
   $s["open-webui"].environment.OPENAI_API_BASE_URL == "http://litellm:4000/v1" and
   ($s["open-webui"].environment.OPENAI_API_KEY | length > 0) and
   $s["open-webui"].depends_on.litellm.condition == "service_healthy" and
-  ($s["open-webui"].networks | has("ai_network") and (has("litellm_internal") | not)) and
-  ($s.litellm.networks | has("ai_network") and has("postgres_internal") and has("litellm_internal")) and
-  .networks.litellm_internal.internal == true and
-  ($s["litellm-ts"].networks | keys == ["litellm_internal", "ts_egress"]) and
-  $s["litellm-ts"].environment.TS_EXTRA_ARGS == "--advertise-tags=tag:svc-litellm" and
+  ($s["open-webui"].networks | has("ai_network")) and
+  ($s.litellm.networks | keys == ["ai_network", "postgres_internal"]) and
+  ($s.litellm.environment.UI_USERNAME | length > 0) and
+  ($s.litellm.environment.UI_PASSWORD | length > 0) and
+  ($s.litellm.environment.UI_PASSWORD != $s.litellm.environment.LITELLM_MASTER_KEY) and
+  ($s | has("litellm-ingress") | not) and
+  (.networks | has("litellm_internal") | not) and
+  $s["litellm-ts"].network_mode == "service:litellm" and
+  $s["litellm-ts"].depends_on.litellm.condition == "service_healthy" and
+  $s["litellm-ts"].depends_on.litellm.restart == true and
+  $s["litellm-ts"].environment.TS_USERSPACE == "true" and
+  (($s["litellm-ts"].devices // []) == []) and
+  (($s["litellm-ts"].cap_add // []) == []) and
+  $s["litellm-ts"].cap_drop == ["ALL"] and
+  $s["litellm-ts"].environment.TS_EXTRA_ARGS == "--advertise-tags=tag:svc-litellm --accept-dns=false" and
   $s["litellm-ts"].entrypoint == null and $s["litellm-ts"].command == null and
   $s["litellm-ts"].environment.TS_SERVE_CONFIG == "/etc/tailscale/serve/serve.json" and
   any($s["litellm-ts"].volumes[];
     .type == "bind" and .target == "/etc/tailscale/serve" and .read_only == true and
     (.source | endswith("/tailscale/litellm-serve"))) and
-  $s["litellm-ingress"].network_mode == "service:litellm-ts" and
-  $s["litellm-ingress"].depends_on["litellm-ts"].restart == true and
-  ($s | [.litellm, .["litellm-ts"], .["litellm-ingress"]] | all(.[]; (.ports // []) == []))
+  ($s | [.litellm, .["litellm-ts"]] | all(.[]; (.ports // []) == []))
 ' >/dev/null; then
   printf '%s\n' 'LiteLLM ingress isolation or the existing Open WebUI path is missing from the release.' >&2
   exit 1
 fi
 
 jq -e --arg domain '${TS_CERT_DOMAIN}' '
-  .TCP == {"443": {"HTTPS": true}, "8443": {"HTTPS": true}} and
+  .TCP == {"443": {"HTTPS": true}} and
   .AllowFunnel == {} and
   .Web == {
-    ($domain + ":443"): {"Handlers": {"/": {"Proxy": "http://127.0.0.1:8080"}}},
-    ($domain + ":8443"): {"Handlers": {"/": {"Proxy": "http://127.0.0.1:8081"}}}
+    ($domain + ":443"): {"Handlers": {"/": {"Proxy": "http://127.0.0.1:4000"}}}
   }
 ' .github/scripts/fixtures/litellm-serve.json >/dev/null

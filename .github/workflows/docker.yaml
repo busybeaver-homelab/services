@@ -140,7 +140,7 @@ jobs:
             --env-file .env.ci \
             -f docker-compose.homelab.yaml \
             -f docker-compose.homelab.ci.yaml \
-            up -d --wait --wait-timeout 240 litellm-ingress open-webui
+            up -d --wait --wait-timeout 240 litellm-ts open-webui
           bash .github/scripts/test-litellm-tailnet.sh --runtime
 
       - name: Run dynamic integration tests

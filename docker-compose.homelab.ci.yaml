@@ -49,9 +49,8 @@ services:
     devices: []
 
   litellm-ts:
-    # CI runs the real ingress proxy with a local namespace and no tailnet enrollment.
+    # CI checks the shared namespace without tailnet enrollment.
     entrypoint: ["tailscaled", "--tun=userspace-networking"]
-    devices: []
     healthcheck:
       test: ["CMD", "test", "-S", "/var/run/tailscale/tailscaled.sock"]
 
