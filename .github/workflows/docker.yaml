@@ -40,15 +40,13 @@ jobs:
         run: |
           mkdir -p ./volumes/adguard/conf ./volumes/adguard/work ./volumes/adguard/cert
           mkdir -p ./volumes/uptime-kuma/data ./volumes/uptime-kuma/cert
-          mkdir -p ./volumes/node-red/data ./volumes/node-red/cert
+          mkdir -p ./volumes/node-red/data
 
           # Generate dummy certificates for CI
           openssl req -x509 -newkey rsa:2048 \
             -keyout ./volumes/uptime-kuma/cert/cert.key \
             -out ./volumes/uptime-kuma/cert/cert.cer \
             -days 1 -nodes -subj "/CN=localhost"
-          cp ./volumes/uptime-kuma/cert/cert.key ./volumes/node-red/cert/cert.key
-          cp ./volumes/uptime-kuma/cert/cert.cer ./volumes/node-red/cert/cert.cer
           cp ./volumes/uptime-kuma/cert/cert.key ./volumes/adguard/cert/cert.key
           cp ./volumes/uptime-kuma/cert/cert.cer ./volumes/adguard/cert/cert.cer
 
@@ -59,14 +57,10 @@ jobs:
           }
           KUMA
 
-          # Create Node-RED settings.js with HTTPS and credentialSecret
+          # Create Node-RED settings.js with an HTTP listener and credentialSecret
           cat <<'SET' > ./volumes/node-red/data/settings.js
           module.exports = {
-              uiPort: 443,
-              https: {
-                  key: require("fs").readFileSync("/cert/cert.key"),
-                  cert: require("fs").readFileSync("/cert/cert.cer")
-              },
+              uiPort: Number(process.env.PORT || 1880),
               credentialSecret: "dummy-secret-for-ci",
               adminAuth: {
                   type: "credentials",
@@ -115,10 +109,11 @@ jobs:
           sudo chown -R 1001:2000 ./volumes/adguard && sudo chown -R 1002:2000 ./volumes/uptime-kuma && sudo chown -R 1003:2000 ./volumes/node-red && sudo chown -R 1007:2000 ./volumes/beszel && sudo chown -R 1008:2000 ./volumes/open-webui && sudo chown -R 1009:2000 ./volumes/postgres && sudo chown -R 1010:2000 ./volumes/litellm
           sudo chmod -R 777 ./volumes
 
-      - name: Validate Docker Compose, database URLs, and LiteLLM ingress
+      - name: Validate Docker Compose, database URLs, and Tailscale ingress
         run: |
           bash .github/scripts/test-compose-database-urls.sh
           bash .github/scripts/test-litellm-tailnet.sh
+          bash .github/scripts/test-node-red-tailnet.sh
 
       - name: Validate release targets
         run: |
@@ -132,14 +127,15 @@ jobs:
             bash .github/scripts/check-compose-release.sh "${file}" .env.ci
           done
 
-      - name: Test LiteLLM ingress
+      - name: Test Tailscale backends
         run: |
           docker compose \
             --env-file .env.ci \
             -f docker-compose.homelab.yaml \
             -f docker-compose.homelab.ci.yaml \
-            up -d --wait --wait-timeout 240 litellm-ts open-webui
+            up -d --wait --wait-timeout 240 litellm-ts open-webui node-red node-red-ts
           bash .github/scripts/test-litellm-tailnet.sh --runtime
+          bash .github/scripts/test-node-red-tailnet.sh --runtime
 
       - name: Run dynamic integration tests
         run: |

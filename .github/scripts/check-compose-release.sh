@@ -54,13 +54,19 @@ names="$(sed -E 's/^\$\{?([A-Za-z0-9_]+).*/\1/' <<<"${refs}" | LC_ALL=C sort -u)
 # references without a default (-) or alternative (+) value must be provided by the env file
 required="$(grep -vE ':?[-+]$' <<<"${refs}" | sed -E 's/^\$\{?([A-Za-z0-9_]+).*/\1/' | LC_ALL=C sort -u || true)"
 
-# Model rendered with every variable set to an absolute sentinel path, so ${VAR}-based paths count as absolute while
-# relative paths stay visible. Rendering without interpolation is not portable: Compose 2.x rejects short volume syntax
-# like "${VAR:?msg}/x:/y:rw" with --no-interpolate ("too many colons").
+# Use absolute sentinels for path variables so literal relative paths stay visible.
+# Compose also validates long-form port host_ip during rendering, which needs an IP sentinel.
+host_ip_vars="$(jq -r '.services[].ports[]? | objects | .host_ip // empty |
+  scan("\\$\\{?[A-Za-z_][A-Za-z0-9_]*") | ltrimstr("$") | ltrimstr("{")' <<<"${raw_json}")"
 sentinel_env="$(mktemp)"
 trap 'rm -f -- "${sentinel_env}"' EXIT
 while IFS= read -r var; do
-  [ -z "${var}" ] || printf '%s=/__%s__\n' "${var}" "${var}"
+  [ -n "${var}" ] || continue
+  if grep -qxF -- "${var}" <<<"${host_ip_vars}"; then
+    printf '%s=127.0.0.1\n' "${var}"
+  else
+    printf '%s=/__%s__\n' "${var}" "${var}"
+  fi
 done <<<"${names}" >"${sentinel_env}"
 model="$(docker compose --env-file "${sentinel_env}" -f "${file}" config --no-path-resolution --format json)"
 check() { # <jq filter emitting offending names> <message>

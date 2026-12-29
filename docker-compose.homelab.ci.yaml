@@ -20,12 +20,6 @@ services:
         ipv4_address: 10.200.0.134
     mac_address: ""
 
-  node-red:
-    networks:
-      dockervlan:
-        ipv4_address: 10.200.0.131
-    mac_address: ""
-
   open-webui:
     networks:
       dockervlan:
@@ -47,6 +41,8 @@ services:
   node-red-ts:
     entrypoint: ["tailscaled", "--tun=userspace-networking"]
     devices: []
+    healthcheck:
+      test: ["CMD", "test", "-S", "/var/run/tailscale/tailscaled.sock"]
 
   litellm-ts:
     # CI checks Docker-network reachability without tailnet enrollment or a kernel tunnel.
@@ -72,8 +68,8 @@ services:
     networks:
       dockervlan:
         ipv4_address: 10.200.0.133
-      # to reach litellm, which isn't attached to the dockervlan network
       ai_network:
+      node-red_bridge:
     depends_on:
       adguard-home:
         condition: service_healthy
@@ -114,7 +110,7 @@ services:
         }
         test_service "adguard-home" "https://adguard-home:443/" "apple-touch-icon"
         test_service "beszel-hub" "http://beszel-hub:8090/" "beszel"
-        test_service "node-red" "https://node-red:443/" "Node-RED"
+        test_service "node-red" "http://node-red:1880/" "Node-RED"
         test_service "open-webui" "http://open-webui:8080/" "webui"
         test_service "open-webui health" "http://open-webui:8080/health" "true"
         test_service "litellm" "http://litellm:4000/health/liveliness" "alive"

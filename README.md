@@ -90,3 +90,43 @@ The sidecar loads the file from its state volume and resolves `litellm` over `ai
 `${TS_CERT_DOMAIN}` placeholder, which Tailscale expands after enrollment. Verify owner login, the API with a scoped
 key, and an existing-model conversation from Open WebUI. To remove ingress quickly, revoke the new tailnet grant
 or stop `litellm-ts`. Restore Compose changes through a signed fix-forward release.
+
+## Node-RED on the LAN and over Tailscale
+
+Node-RED and its Tailscale sidecar share a dedicated Docker bridge. The sidecar terminates HTTPS on tailnet TCP 443
+and forwards requests to `http://node-red:1880`. Anyone who can reach the published LAN listener can bypass the
+tailnet access policy. Keep editor authentication and review access to HTTP In endpoints before the cutover.
+
+Update the deployment environment for the signed release:
+
+| Variable                                                   | Value or action                                                                   |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `NODE_RED_LAN_IP`                                          | Set to the NAS LAN IPv4 address. Compose publishes HTTP TCP 1880 on this address. |
+| `NODE_RED_MAC_ADDRESS`, `NODE_RED_DOMAIN`, `NODE_RED_PORT` | Remove if present once the old Compose release is retired.                        |
+| `NODE_RED_USER`, `TS_AUTHKEY_NODE_RED`                     | Keep their existing values.                                                       |
+
+Compose sets the container's `PORT` to `1880`; the deployment environment does not need a `PORT` override.
+
+Before deploying the signed release:
+
+1. Back up the Node-RED data directory. In its existing `settings.js`, remove the `https` and
+   `httpsRefreshInterval` settings, set `requireHttps: false`, and use `uiPort: Number(process.env.PORT || 1880)`.
+   Preserve existing authentication, flow paths and credentials. If `uiHost` is set to the old LAN IP or
+   loopback, set it to `0.0.0.0` so the sidecar can connect.
+2. Update devices, webhooks and LAN clients that use the old macvlan address to use the published NAS address and
+   port. Verify flow egress after the move, especially for devices that filter by source IP or rely on discovery.
+
+After deploying the signed release, update the existing HTTPS listener on the NAS:
+
+```sh
+docker exec node-red-ts tailscale serve --bg --https=443 http://node-red:1880
+docker exec node-red-ts tailscale serve status
+```
+
+The first command replaces the root handler on HTTPS port 443. Serve stores the background configuration in the
+sidecar's existing Tailscale state volume, so it survives a normal container restart or recreation.
+
+If DSM filters Docker bridge forwarding, allow this sidecar to reach the configured resolver for certificate
+issuance and renewal. Scope the rule to the new bridge, current sidecar address and resolver. Check the
+sidecar-to-app path and published LAN port separately. Confirm the editor login over tailnet HTTPS and test
+the flows that use the LAN before retiring the old addresses.
