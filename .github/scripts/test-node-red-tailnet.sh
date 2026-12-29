@@ -26,12 +26,12 @@ if ! "${compose[@]}" config --format json | jq -e '
     (.[0] | .host_ip == "127.0.0.1" and .target == 1880 and .published == "1880" and .protocol == "tcp")) and
   $sidecar.dns == $app.dns and
   $sidecar.environment.TS_HOSTNAME == "node-red" and
-  $sidecar.environment.TS_SERVE_CONFIG == "/var/lib/tailscale/serve.json" and
+  $sidecar.environment.TS_SERVE_CONFIG == null and
   $sidecar.environment.TS_STATE_DIR == "/var/lib/tailscale" and
   ($sidecar.volumes | length == 1 and
     (.[0] | .target == "/var/lib/tailscale" and (.source | endswith("/tailscale/node-red")))) and
   (($sidecar.ports // []) == [])
 ' >/dev/null; then
-  printf '%s\n' 'Node-RED must use the dedicated HTTP bridge, explicit host binding, and persistent Serve config.' >&2
+  printf '%s\n' 'Node-RED must use the dedicated HTTP bridge, explicit host binding, and persistent Tailscale state.' >&2
   exit 1
 fi
