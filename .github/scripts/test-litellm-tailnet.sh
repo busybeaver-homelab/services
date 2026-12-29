@@ -75,7 +75,9 @@ if ! "${compose[@]}" config --format json | jq -e '
   $s["litellm-ts"].cap_drop == ["ALL"] and
   $s["litellm-ts"].environment.TS_EXTRA_ARGS == "--advertise-tags=tag:type-docker,tag:hosting-onpremise,tag:svc-litellm" and
   $s["litellm-ts"].entrypoint == null and $s["litellm-ts"].command == null and
-  $s["litellm-ts"].environment.TS_SERVE_CONFIG == "/var/lib/tailscale/serve.json" and
+  $s["litellm-ts"].environment.TS_SERVE_CONFIG == null and
+  ($s["litellm-ts"].dns | length == 1) and
+  $s["litellm-ts"].dns == $s["node-red-ts"].dns and
   $s["litellm-ts"].environment.TS_STATE_DIR == "/var/lib/tailscale" and
   ($s["litellm-ts"].volumes | length == 1 and
     (.[0] | .type == "bind" and .target == "/var/lib/tailscale" and (.read_only != true) and
