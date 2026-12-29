@@ -284,7 +284,7 @@ services:
 
   node-red:
     container_name: node-red
-    image: ghcr.io/busybeaver/homelab-packages/node-red:2026.12.26@sha256:56e8af503d07f6160379069a4201c0a1113b37b51430303c548d2b62fe0da67b
+    image: ghcr.io/busybeaver/homelab-packages/node-red:2026.12.29@sha256:84524552f857406d08f69505bd8e8b5e7aacfda663e41ba99be7d450dc500b03
     networks:
       - node-red_bridge
     ports:
