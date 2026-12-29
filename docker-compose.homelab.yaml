@@ -286,17 +286,16 @@ services:
     container_name: node-red
     image: ghcr.io/busybeaver/homelab-packages/node-red:2026.12.26@sha256:56e8af503d07f6160379069a4201c0a1113b37b51430303c548d2b62fe0da67b
     networks:
-      dockervlan:
-        ipv4_address: "${DOCKER_VLAN_IP_PREFIX:?DOCKER_VLAN_IP_PREFIX is required}.131"
-      node-red_internal:
-        aliases:
-          - "${NODE_RED_DOMAIN:?NODE_RED_DOMAIN is required}"
-    mac_address: "${NODE_RED_MAC_ADDRESS:?NODE_RED_MAC_ADDRESS is required}"
-    # expose:
-    #   - "${NODE_RED_PORT}"
+      - node-red_bridge
+    ports:
+      - target: 1880
+        published: "1880"
+        host_ip: "${NODE_RED_LAN_IP:?NODE_RED_LAN_IP is required}"
+        protocol: tcp
     dns: "${DNS_IP:?DNS_IP is required}"
     <<: *hardened-security
     cap_add:
+      # The image gives the node executable this file capability.
       - NET_BIND_SERVICE
       # to communicate with all the IOT devices
       - NET_RAW
@@ -307,11 +306,10 @@ services:
       - "/tmp:rw,noexec,nosuid,nodev,size=10m,mode=770,uid=${NODE_RED_USER:?NODE_RED_USER is required},gid=${DOCKER_USER_GROUP:?DOCKER_USER_GROUP is required}"
     volumes:
       - "${VOLUME_BASE_DIRECTORY:?VOLUME_BASE_DIRECTORY is required}/node-red/data:/data:rw"
-      - "${VOLUME_BASE_DIRECTORY:?VOLUME_BASE_DIRECTORY is required}/node-red/cert:/cert:ro"
     user: "${NODE_RED_USER:?NODE_RED_USER is required}:${DOCKER_USER_GROUP:?DOCKER_USER_GROUP is required}"
     environment:
       TZ: "${TIMEZONE:?TIMEZONE is required}"
-      PORT: "443"
+      PORT: "1880"
     # no healthcheck here on purpose: the image already defines "HEALTHCHECK node /healthcheck.js" which reads uiPort/https from /data/settings.js (so those must be set there)
     labels:
       # tells the release policy check that the image defines the healthcheck
@@ -322,6 +320,7 @@ services:
   node-red-ts:
     container_name: node-red-ts
     <<: *tailscale-sidecar
+    dns: "${DNS_IP:?DNS_IP is required}"
     environment:
       TS_AUTHKEY: ${TS_AUTHKEY_NODE_RED:?TS_AUTHKEY_NODE_RED is required}
       TS_AUTH_ONCE: "true"
@@ -329,6 +328,7 @@ services:
       TS_EXTRA_ARGS: --advertise-tags=tag:type-docker,tag:hosting-onpremise,tag:svc-node-red
       TS_HOSTNAME: node-red
       TS_LOCAL_ADDR_PORT: 127.0.0.1:9002
+      TS_SERVE_CONFIG: /var/lib/tailscale/serve.json
       TS_STATE_DIR: /var/lib/tailscale
       TS_USERSPACE: "false"
 
@@ -336,8 +336,7 @@ services:
       - ${VOLUME_BASE_DIRECTORY:?VOLUME_BASE_DIRECTORY is required}/tailscale/node-red:/var/lib/tailscale:rw
 
     networks:
-      - node-red_internal
-      - ts_egress
+      - node-red_bridge
 
   postgres:
     container_name: postgres
@@ -559,9 +558,8 @@ networks:
   beszel-hub_internal:
     driver: bridge
     internal: true
-  node-red_internal:
+  node-red_bridge:
     driver: bridge
-    internal: true
   open-webui_internal:
     driver: bridge
     internal: true

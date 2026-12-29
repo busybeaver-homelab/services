@@ -90,3 +90,44 @@ The sidecar loads the file from its state volume and resolves `litellm` over `ai
 `${TS_CERT_DOMAIN}` placeholder, which Tailscale expands after enrollment. Verify owner login, the API with a scoped
 key, and an existing-model conversation from Open WebUI. To remove ingress quickly, revoke the new tailnet grant
 or stop `litellm-ts`. Restore Compose changes through a signed fix-forward release.
+
+## Node-RED on the LAN and over Tailscale
+
+Node-RED and its Tailscale sidecar share a dedicated Docker bridge. The sidecar terminates HTTPS on tailnet TCP 443
+and forwards requests to `http://node-red:1880`. Set `NODE_RED_LAN_IP` in the deployment environment to the NAS
+LAN IP to publish HTTP TCP 1880 there. Anyone who can reach the LAN listener can bypass the tailnet access policy.
+Keep editor authentication and review access to HTTP In endpoints before the cutover.
+
+Before deploying the signed release:
+
+1. Back up the Node-RED data directory. In its existing `settings.js`, remove the `https` and
+   `httpsRefreshInterval` settings, set `requireHttps: false`, and use `uiPort: Number(process.env.PORT || 1880)`.
+   Preserve existing authentication, flow paths and credentials. If `uiHost` is set to the old LAN IP or
+   loopback, set it to `0.0.0.0` so the sidecar can connect.
+2. Update devices, webhooks and LAN clients that use the old macvlan address to use the published NAS address and
+   port. Verify flow egress after the move, especially for devices that filter by source IP or rely on discovery.
+3. Write the new Serve config to the existing sidecar state volume. Keep the literal `${TS_CERT_DOMAIN}` so
+   Tailscale substitutes the enrolled machine's hostname.
+
+```sh
+docker exec -i node-red-ts sh -ec '
+  umask 077
+  cat > /var/lib/tailscale/serve.json.tmp
+  mv /var/lib/tailscale/serve.json.tmp /var/lib/tailscale/serve.json
+' <<'JSON'
+{
+  "TCP": { "443": { "HTTPS": true } },
+  "Web": {
+    "${TS_CERT_DOMAIN}:443": {
+      "Handlers": { "/": { "Proxy": "http://node-red:1880" } }
+    }
+  },
+  "AllowFunnel": {}
+}
+JSON
+```
+
+If DSM filters Docker bridge forwarding, allow this sidecar to reach the configured resolver for certificate
+issuance and renewal. Scope the rule to the new bridge, current sidecar address and resolver. Check the
+sidecar-to-app path and published LAN port separately. Confirm the editor login over tailnet HTTPS and test
+the flows that use the LAN before retiring the old addresses.

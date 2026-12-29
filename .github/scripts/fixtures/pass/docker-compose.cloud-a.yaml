@@ -5,6 +5,10 @@ services:
     volumes:
       - "${BASE_DIR:?BASE_DIR is required}/web:/data"
       - "web-cache:/cache"
+    ports:
+      - target: 8080
+        published: "8080"
+        host_ip: "${APP_BIND_IP:?APP_BIND_IP is required}"
     environment:
       # variables with a default (also an empty one) need no value in the env file
       OPTIONAL_SETTING: "${OPTIONAL_SETTING:-}"
