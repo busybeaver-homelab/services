@@ -1,7 +1,7 @@
 # Rules for coding agents
 
 `busybeaver-homelab/services` holds the Docker Compose stacks of the homelab. Hosts deploy them only from signed GitHub
-Releases (see the README). The repository is **public**.
+Releases (see the readme). The repository is **public**.
 
 ## Secrets and privacy
 
