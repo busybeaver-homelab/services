@@ -224,12 +224,12 @@ services:
     container_name: beszel-hub
     image: henrygd/beszel:0.21.2@sha256:b0be90bd4aee2993fde763032a5098ce4386fba43cfe5031ec017b8d9e8c97a2
     networks:
-      dockervlan:
-        ipv4_address: "${DOCKER_VLAN_IP_PREFIX:?DOCKER_VLAN_IP_PREFIX is required}.134"
-      beszel-hub_internal:
-        aliases:
-          - "${BESZEL_DOMAIN:?BESZEL_DOMAIN is required}"
-    mac_address: "${BESZEL_MAC_ADDRESS:?BESZEL_MAC_ADDRESS is required}"
+      - beszel-hub_bridge
+    ports:
+      - target: 8090
+        published: "8090"
+        host_ip: "${BESZEL_LAN_IP:?BESZEL_LAN_IP is required}"
+        protocol: tcp
     dns: "${DNS_IP:?DNS_IP is required}"
     user: "${BESZEL_USER:?BESZEL_USER is required}:${DOCKER_USER_GROUP:?DOCKER_USER_GROUP is required}"
     <<: *hardened-security
@@ -239,7 +239,7 @@ services:
       - "${VOLUME_BASE_DIRECTORY:?VOLUME_BASE_DIRECTORY is required}/beszel/data:/beszel_data:rw"
       - "${VOLUME_BASE_DIRECTORY:?VOLUME_BASE_DIRECTORY is required}/beszel/socket:/beszel_socket:rw"
     environment:
-      APP_URL: "http://${DOCKER_VLAN_IP_PREFIX:?DOCKER_VLAN_IP_PREFIX is required}.134:8090"
+      APP_URL: "http://${BESZEL_LAN_IP:?BESZEL_LAN_IP is required}:8090"
       CHECK_UPDATES: "false"
 
       # Do NOT set AUTO_LOGIN.
@@ -265,6 +265,7 @@ services:
   beszel-hub-ts:
     container_name: beszel-hub-ts
     <<: *tailscale-sidecar
+    dns: "${DNS_IP:?DNS_IP is required}"
     environment:
       TS_AUTHKEY: ${TS_AUTHKEY_BESZEL:?TS_AUTHKEY_BESZEL is required}
       TS_AUTH_ONCE: "true"
@@ -279,8 +280,7 @@ services:
       - ${VOLUME_BASE_DIRECTORY:?VOLUME_BASE_DIRECTORY is required}/tailscale/beszel:/var/lib/tailscale:rw
 
     networks:
-      - beszel-hub_internal
-      - ts_egress
+      - beszel-hub_bridge
 
   node-red:
     container_name: node-red
@@ -553,9 +553,8 @@ networks:
   # uptime-kuma_internal:
   #   driver: bridge
   #   internal: true
-  beszel-hub_internal:
+  beszel-hub_bridge:
     driver: bridge
-    internal: true
   node-red_bridge:
     driver: bridge
   open-webui_internal:
