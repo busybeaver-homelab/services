@@ -99,6 +99,8 @@ jobs:
 
           # Create LiteLLM dummy config
           cat <<'LCONF' > ./volumes/litellm/config.yaml
+          general_settings:
+            disable_env_credential_login: true
           model_list:
             - model_name: dummy-model
               litellm_params:

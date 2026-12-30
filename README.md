@@ -51,7 +51,7 @@ Hosts deploy only from signed GitHub Releases (design: [docs/plans](docs/plans/2
 ## LiteLLM over Tailscale
 
 The owner-only Tailscale Serve endpoint on HTTPS port `443` serves the LiteLLM Admin UI at `/ui/` and the API
-under `/v1`. Sign in to the Admin UI with the LiteLLM username and password. Use a scoped LiteLLM virtual key
+under `/v1`. Sign in to the Admin UI with your database-backed LiteLLM admin account. Use a scoped virtual key
 for each API client. Open WebUI uses `http://litellm:4000/v1` and its existing scoped virtual key.
 
 Before the signed release is deployed:
@@ -63,10 +63,14 @@ Before the signed release is deployed:
    to this tag because the same HTTPS endpoint serves the UI and API. Before enrollment, review all grants and ACLs
    matching `tag:svc-litellm`, `tag:type-docker`, `tag:hosting-onpremise`, or wildcard destinations. The effective
    policy must allow only your user on TCP `443` and block direct TCP `4000` access.
-3. Set `TS_AUTHKEY_LITELLM` and a unique `LITELLM_UI_PASSWORD` through the existing private secret workflow.
-   Set `LITELLM_UI_USERNAME` if you want a username other than `admin`. Use a non-ephemeral enrollment key with all
-   three advertised tags and persist the `tailscale/litellm` state directory.
-4. Check that the NAS has `/dev/net/tun`, as for the other kernel-mode sidecars.
+3. For an existing installation, verify that a database-backed `proxy_admin` can sign in. Set
+   `general_settings.disable_env_credential_login: true` in the mounted LiteLLM config and restart LiteLLM
+   before upgrading. Remove `LITELLM_UI_USERNAME` and `LITELLM_UI_PASSWORD` from the deployment environment
+   once the new release is in use. For a fresh installation, provision the first admin through the
+   [LiteLLM management API](https://docs.litellm.ai/docs/proxy/ui#keep-a-break-glass-admin-account-for-sso-outages).
+4. Set `TS_AUTHKEY_LITELLM` through the existing private secret workflow. Use a non-ephemeral enrollment key with
+   all three advertised tags and persist the `tailscale/litellm` state directory.
+5. Check that the NAS has `/dev/net/tun`, as for the other kernel-mode sidecars.
 
 After deploying the signed release, verify all three tags and the effective port access. LiteLLM and its
 sidecar have no published LAN ports. On DSM, run the firewall reconciliation task so the sidecar can reach
