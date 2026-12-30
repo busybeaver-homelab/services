@@ -469,19 +469,20 @@ services:
       litellm:
         condition: service_healthy
     networks:
-      dockervlan:
-        ipv4_address: "${DOCKER_VLAN_IP_PREFIX:?DOCKER_VLAN_IP_PREFIX is required}.135"
-      open-webui_internal:
-        aliases:
-          - "${OPEN_WEBUI_DOMAIN:?OPEN_WEBUI_DOMAIN is required}"
-      postgres_internal:
-      ai_network:
-    mac_address: "${OPEN_WEBUI_MAC_ADDRESS:?OPEN_WEBUI_MAC_ADDRESS is required}"
+      - open-webui_internal
+      - postgres_internal
+      - ai_network
+    ports:
+      - target: 8080
+        published: "8080"
+        host_ip: "${OPEN_WEBUI_LAN_IP:?OPEN_WEBUI_LAN_IP is required}"
+        protocol: tcp
     dns: "${DNS_IP:?DNS_IP is required}"
 
   open-webui-ts:
     container_name: open-webui-ts
     <<: *tailscale-sidecar
+    dns: "${DNS_IP:?DNS_IP is required}"
     environment:
       TS_AUTHKEY: ${TS_AUTHKEY_OPEN_WEBUI:?TS_AUTHKEY_OPEN_WEBUI is required}
       TS_AUTH_ONCE: "true"

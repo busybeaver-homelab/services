@@ -47,6 +47,7 @@ run = [
   "bash .github/scripts/test-compose-database-urls.sh",
   "bash .github/scripts/test-litellm-tailnet.sh",
   "bash .github/scripts/test-node-red-tailnet.sh",
+  "bash .github/scripts/test-open-webui-tailnet.sh",
 ]
 
 [tasks."check:release"]
