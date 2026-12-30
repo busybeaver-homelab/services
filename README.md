@@ -129,9 +129,11 @@ the flows that use the LAN before retiring the old addresses.
 ## Open WebUI over Tailscale
 
 Open WebUI uses `open-webui_internal` for direct HTTP from its Tailscale sidecar, `ai_network` to reach LiteLLM,
-and `postgres_internal` for its database. It has no published LAN port. The old macvlan address and its Docker
-alias go away. Remove `OPEN_WEBUI_MAC_ADDRESS` and `OPEN_WEBUI_DOMAIN` from the deployment environment once
-the old release is retired. The app and sidecar both use the existing `DNS_IP` setting.
+and `postgres_internal` for its database. Set `OPEN_WEBUI_LAN_IP` to the NAS LAN IPv4 address to publish the
+fallback HTTP listener on TCP 8080. Restrict the port to intended LAN clients in DSM Firewall because this
+listener is reached directly, outside the tailnet policy. The old macvlan address and its Docker alias go away.
+Remove `OPEN_WEBUI_MAC_ADDRESS` and `OPEN_WEBUI_DOMAIN` from the deployment environment once the old release
+is retired. The app and sidecar both use the existing `DNS_IP` setting.
 
 Verify that the effective tailnet policy grants TCP 443 to `tag:svc-open-webui` only for the intended users.
 Deploy the signed Compose release and run the updated DSM firewall reconciliation task. Then configure Serve:

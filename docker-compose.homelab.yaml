@@ -472,6 +472,11 @@ services:
       - open-webui_internal
       - postgres_internal
       - ai_network
+    ports:
+      - target: 8080
+        published: "8080"
+        host_ip: "${OPEN_WEBUI_LAN_IP:?OPEN_WEBUI_LAN_IP is required}"
+        protocol: tcp
     dns: "${DNS_IP:?DNS_IP is required}"
 
   open-webui-ts:
