@@ -14,12 +14,6 @@ services:
   #       ipv4_address: 10.200.0.132
   #   mac_address: ""
 
-  beszel-hub:
-    networks:
-      dockervlan:
-        ipv4_address: 10.200.0.134
-    mac_address: ""
-
   adguard-home-ts:
     entrypoint: ["tailscaled", "--tun=userspace-networking"]
     devices: []
@@ -68,6 +62,7 @@ services:
         ipv4_address: 10.200.0.133
       ai_network:
       node-red_bridge:
+      beszel-hub_bridge:
     depends_on:
       adguard-home:
         condition: service_healthy

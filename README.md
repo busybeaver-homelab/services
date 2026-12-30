@@ -148,8 +148,14 @@ over the tailnet HTTPS URL. The app continues to use its existing LiteLLM virtua
 
 ## Beszel Hub UI over Tailscale
 
-The Beszel sidecar proxies HTTPS to `http://beszel-hub:8090` on their private Docker bridge. The hub keeps
-its existing LAN attachment and agent configuration, and the sidecar uses the existing `DNS_IP` setting.
+Beszel Hub and its Tailscale sidecar share a dedicated Docker bridge. Set `BESZEL_LAN_IP` to the NAS LAN
+IPv4 address. This publishes HTTP TCP 8090 on that address and sets the hub URL used in links and agent
+setup. Restrict the port to intended LAN clients and WebSocket agents in DSM Firewall.
+
+The old macvlan address and its Docker alias go away. After retiring the old release, remove
+`BESZEL_MAC_ADDRESS` and `BESZEL_DOMAIN` from the deployment environment. Both containers use the existing
+`DNS_IP`. Update `HUB_URL` on WebSocket agents that still point to the old address, and check reachability
+to agents the hub contacts over SSH.
 
 Verify that the effective tailnet policy grants TCP 443 to `tag:svc-beszel` only for the intended users.
 Deploy the signed Compose release and run the updated DSM firewall reconciliation task. Check the existing
