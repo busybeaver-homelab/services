@@ -21,25 +21,43 @@ if [[ ${1:-} == --runtime ]]; then
   "${compose[@]}" exec -T litellm python3 -c '
 import json
 import os
+import secrets
 import urllib.error
 import urllib.request
+import uuid
 
-def login(password):
+def post(path, payload, bearer=None):
+    headers = {"Content-Type": "application/json"}
+    if bearer is not None:
+        headers["Authorization"] = f"Bearer {bearer}"
     request = urllib.request.Request(
-        "http://127.0.0.1:4000/v2/login",
-        data=json.dumps({"username": os.environ["UI_USERNAME"], "password": password}).encode(),
-        headers={"Content-Type": "application/json"},
+        "http://127.0.0.1:4000" + path,
+        data=json.dumps(payload).encode(),
+        headers=headers,
     )
-    return urllib.request.urlopen(request, timeout=5)
+    with urllib.request.urlopen(request, timeout=5) as response:
+        return json.load(response)
 
-with login(os.environ["UI_PASSWORD"]) as response:
-    assert response.status == 200 and json.load(response)["token"]
+master_key = os.environ["LITELLM_MASTER_KEY"]
+user_id = f"ci-admin-{uuid.uuid4().hex}"
+email = f"{user_id}@example.test"
+password = secrets.token_urlsafe(24) + "Aa0!"
+
+post("/user/new", {
+    "user_id": user_id,
+    "user_email": email,
+    "user_role": "proxy_admin",
+    "auto_create_key": False,
+}, master_key)
+post("/user/update", {"user_id": user_id, "password": password}, master_key)
+assert post("/v2/login", {"username": email, "password": password})["token"]
 
 try:
-    with login(os.environ["LITELLM_MASTER_KEY"]):
-        raise AssertionError("The master key must not substitute for the configured UI password")
+    post("/v2/login", {"username": "admin", "password": master_key})
 except urllib.error.HTTPError as error:
     assert error.code == 401, error.code
+else:
+    raise AssertionError("The master key must be rejected for UI login")
 '
   # Exercise the existing address from Open WebUI's own network namespace.
   "${compose[@]}" exec -T open-webui python3 -c '
@@ -61,9 +79,7 @@ if ! "${compose[@]}" config --format json | jq -e '
   $s["open-webui"].depends_on.litellm.condition == "service_healthy" and
   ($s["open-webui"].networks | has("ai_network")) and
   ($s.litellm.networks | keys == ["ai_network", "postgres_internal"]) and
-  ($s.litellm.environment.UI_USERNAME | length > 0) and
-  ($s.litellm.environment.UI_PASSWORD | length > 0) and
-  ($s.litellm.environment.UI_PASSWORD != $s.litellm.environment.LITELLM_MASTER_KEY) and
+  ($s.litellm.environment | (has("UI_USERNAME") or has("UI_PASSWORD")) | not) and
   ($s | has("litellm-ingress") | not) and
   (.networks | has("litellm_internal") | not) and
   $s["litellm-ts"].network_mode == null and

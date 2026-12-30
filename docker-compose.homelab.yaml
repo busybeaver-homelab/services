@@ -390,8 +390,6 @@ services:
       LITELLM_SALT_KEY: "${LITELLM_SALT_KEY:?set LITELLM_SALT_KEY (once, never change it)}"
       PRISMA_GENERATE_SKIP: "true"
       STORE_MODEL_IN_DB: "True"
-      UI_USERNAME: "${LITELLM_UI_USERNAME:-admin}"
-      UI_PASSWORD: "${LITELLM_UI_PASSWORD:?LITELLM_UI_PASSWORD is required}"
       TZ: "${TIMEZONE:?TIMEZONE is required}"
     # the image doesn't define a HEALTHCHECK. "liveliness" (sic) is litellm's actual endpoint name; urlopen raises on non-2xx, so the exit code reflects the result
     healthcheck:
