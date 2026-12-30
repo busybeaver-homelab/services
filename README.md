@@ -17,11 +17,34 @@ mise run format  # format all tracked files
 `git-crypt unlock` after cloning to read it. The pre-commit hook and CI fail if a file under `docs/` is staged unencrypted
 (which happens without a warning in a clone that is not unlocked).
 
-## PostgreSQL client URLs
+## Homelab Compose secrets
 
-Set `POSTGRES_PASSWORD` to the raw database password and `POSTGRES_PASSWORD_URLENCODED` to the same password
-percent-encoded as a URI component. PostgreSQL uses the raw value. LiteLLM and Open WebUI use the encoded value
-in their database URLs. Update both values when rotating the database password.
+Set `HOMELAB_SECRETS_DIRECTORY` to an absolute path on the deployment host. Before the first signed
+release that uses it, create a private directory with the following non-empty files. Use the existing
+credential values for the migration.
+
+| File                      | Owner UID          | Source value              |
+| ------------------------- | ------------------ | ------------------------- |
+| `ts_authkey_adguard_home` | `0`                | `TS_AUTHKEY_ADGUARD_HOME` |
+| `ts_authkey_beszel`       | `0`                | `TS_AUTHKEY_BESZEL`       |
+| `ts_authkey_node_red`     | `0`                | `TS_AUTHKEY_NODE_RED`     |
+| `ts_authkey_litellm`      | `0`                | `TS_AUTHKEY_LITELLM`      |
+| `ts_authkey_open_webui`   | `0`                | `TS_AUTHKEY_OPEN_WEBUI`   |
+| `postgres_password`       | `POSTGRES_USER_ID` | `POSTGRES_PASSWORD`       |
+| `open_webui_secret_key`   | `OPEN_WEBUI_USER`  | `OPEN_WEBUI_SECRET_KEY`   |
+
+On a standard rootful Docker host, give the directory mode `0700` and each file mode `0400`.
+Compose bind-mounts each file read-only into its service. File ownership comes from the host.
+Keep the directory outside the checkout and preserve it across deploys and reboots. After atomically
+replacing a file, recreate the service so it mounts the new inode.
+
+Keep `POSTGRES_PASSWORD_URLENCODED` in the deployment environment. It must match the raw password in
+`postgres_password` after URI component encoding. LiteLLM and Open WebUI use it in their database URLs.
+LiteLLM's master and salt keys and Open WebUI's scoped LiteLLM key also use the deployment environment.
+
+Retain access to all old environment values during the rollback window. Revert via a new signed release
+if necessary, and run that release with the old environment. Verify Postgres health, Open WebUI login
+and inference, and tailnet ingress after cutover.
 
 ## Releases
 
@@ -68,7 +91,7 @@ Before the signed release is deployed:
    before upgrading. Remove `LITELLM_UI_USERNAME` and `LITELLM_UI_PASSWORD` from the deployment environment
    once the new release is in use. For a fresh installation, provision the first admin through the
    [LiteLLM management API](https://docs.litellm.ai/docs/proxy/ui#keep-a-break-glass-admin-account-for-sso-outages).
-4. Set `TS_AUTHKEY_LITELLM` through the existing private secret workflow. Use a non-ephemeral enrollment key with
+4. Provision the `ts_authkey_litellm` secret file. Use a non-ephemeral enrollment key with
    all three advertised tags and persist the `tailscale/litellm` state directory.
 5. Check that the NAS has `/dev/net/tun`, as for the other kernel-mode sidecars.
 
@@ -98,7 +121,7 @@ Update the deployment environment for the signed release:
 | ---------------------------------------------------------- | --------------------------------------------------------------------------------- |
 | `NODE_RED_LAN_IP`                                          | Set to the NAS LAN IPv4 address. Compose publishes HTTP TCP 1880 on this address. |
 | `NODE_RED_MAC_ADDRESS`, `NODE_RED_DOMAIN`, `NODE_RED_PORT` | Remove if present once the old Compose release is retired.                        |
-| `NODE_RED_USER`, `TS_AUTHKEY_NODE_RED`                     | Keep their existing values.                                                       |
+| `NODE_RED_USER`                                            | Keep its existing value.                                                          |
 
 Compose sets the container's `PORT` to `1880`; the deployment environment does not need a `PORT` override.
 

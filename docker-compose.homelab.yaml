@@ -114,8 +114,10 @@ services:
   adguard-home-ts:
     container_name: adguard-home-ts
     <<: *tailscale-sidecar
+    secrets:
+      - ts_authkey_adguard_home
     environment:
-      TS_AUTHKEY: ${TS_AUTHKEY_ADGUARD_HOME:?TS_AUTHKEY_ADGUARD_HOME is required}
+      TS_AUTHKEY: file:/run/secrets/ts_authkey_adguard_home
       TS_AUTH_ONCE: "true"
       TS_ENABLE_HEALTH_CHECK: "true"
       TS_EXTRA_ARGS: --advertise-tags=tag:type-docker,tag:hosting-onpremise,tag:svc-adguard
@@ -265,8 +267,10 @@ services:
   beszel-hub-ts:
     container_name: beszel-hub-ts
     <<: *tailscale-sidecar
+    secrets:
+      - ts_authkey_beszel
     environment:
-      TS_AUTHKEY: ${TS_AUTHKEY_BESZEL:?TS_AUTHKEY_BESZEL is required}
+      TS_AUTHKEY: file:/run/secrets/ts_authkey_beszel
       TS_AUTH_ONCE: "true"
       TS_ENABLE_HEALTH_CHECK: "true"
       TS_EXTRA_ARGS: --advertise-tags=tag:type-docker,tag:hosting-onpremise,tag:svc-beszel
@@ -321,8 +325,10 @@ services:
     container_name: node-red-ts
     <<: *tailscale-sidecar
     dns: "${DNS_IP:?DNS_IP is required}"
+    secrets:
+      - ts_authkey_node_red
     environment:
-      TS_AUTHKEY: ${TS_AUTHKEY_NODE_RED:?TS_AUTHKEY_NODE_RED is required}
+      TS_AUTHKEY: file:/run/secrets/ts_authkey_node_red
       TS_AUTH_ONCE: "true"
       TS_ENABLE_HEALTH_CHECK: "true"
       TS_EXTRA_ARGS: --advertise-tags=tag:type-docker,tag:hosting-onpremise,tag:svc-node-red
@@ -349,9 +355,11 @@ services:
       # the pg18 image declares /var/lib/postgresql as its VOLUME, so mount that path (otherwise docker creates an orphaned anonymous volume). PGDATA below maps to the same host directory (.../postgres/data/pgdata) as before, so existing data stays in place
       - ${VOLUME_BASE_DIRECTORY:?VOLUME_BASE_DIRECTORY is required}/postgres/data:/var/lib/postgresql:rw
       - ${VOLUME_BASE_DIRECTORY:?VOLUME_BASE_DIRECTORY is required}/postgres/init:/docker-entrypoint-initdb.d:ro
+    secrets:
+      - postgres_password
     environment:
       POSTGRES_USER: "${POSTGRES_USER:?POSTGRES_USER is required}"
-      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}"
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
       POSTGRES_DB: "${POSTGRES_DB_OPENWEBUI:?POSTGRES_DB_OPENWEBUI is required}"
       PGDATA: /var/lib/postgresql/pgdata
       TZ: "${TIMEZONE:?TIMEZONE is required}"
@@ -419,8 +427,10 @@ services:
     container_name: litellm-ts
     <<: *tailscale-sidecar
     dns: "${DNS_IP:?DNS_IP is required}"
+    secrets:
+      - ts_authkey_litellm
     environment:
-      TS_AUTHKEY: ${TS_AUTHKEY_LITELLM:?TS_AUTHKEY_LITELLM is required}
+      TS_AUTHKEY: file:/run/secrets/ts_authkey_litellm
       TS_AUTH_ONCE: "true"
       TS_ENABLE_HEALTH_CHECK: "true"
       TS_EXTRA_ARGS: --advertise-tags=tag:type-docker,tag:hosting-onpremise,tag:svc-litellm
@@ -444,6 +454,8 @@ services:
       - "/tmp:rw,noexec,nosuid,nodev,size=128m,mode=770,uid=${OPEN_WEBUI_USER:?OPEN_WEBUI_USER is required},gid=${DOCKER_USER_GROUP:?DOCKER_USER_GROUP is required}"
     volumes:
       - ${VOLUME_BASE_DIRECTORY:?VOLUME_BASE_DIRECTORY is required}/open-webui/data:/app/backend/data:rw
+    secrets:
+      - open_webui_secret_key
     environment:
       DATABASE_URL: "postgresql://${POSTGRES_USER:?POSTGRES_USER is required}:${POSTGRES_PASSWORD_URLENCODED:?POSTGRES_PASSWORD_URLENCODED is required}@postgres:5432/${POSTGRES_DB_OPENWEBUI:?POSTGRES_DB_OPENWEBUI is required}"
       OPENAI_API_BASE_URL: "http://litellm:4000/v1"
@@ -453,7 +465,7 @@ services:
       VECTOR_DB: "pgvector"
       # no ollama in this stack; without this open-webui keeps probing localhost:11434. (persisted in the db after first start, so later changes are made in the admin UI)
       ENABLE_OLLAMA_API: "false"
-      WEBUI_SECRET_KEY: "${OPEN_WEBUI_SECRET_KEY:?OPEN_WEBUI_SECRET_KEY is required}"
+      WEBUI_SECRET_KEY_FILE: /run/secrets/open_webui_secret_key
       PORT: "8080"
       TZ: "${TIMEZONE:?TIMEZONE is required}"
     # no healthcheck here on purpose: the image already defines one (curl /health)
@@ -482,8 +494,10 @@ services:
   open-webui-ts:
     container_name: open-webui-ts
     <<: *tailscale-sidecar
+    secrets:
+      - ts_authkey_open_webui
     environment:
-      TS_AUTHKEY: ${TS_AUTHKEY_OPEN_WEBUI:?TS_AUTHKEY_OPEN_WEBUI is required}
+      TS_AUTHKEY: file:/run/secrets/ts_authkey_open_webui
       TS_AUTH_ONCE: "true"
       TS_ENABLE_HEALTH_CHECK: "true"
       TS_EXTRA_ARGS: --advertise-tags=tag:type-docker,tag:hosting-onpremise,tag:svc-open-webui
@@ -534,6 +548,22 @@ services:
 #       # - N8N_EDITOR_BASE_URL=${N8N_URL}
 #       # - WEBHOOK_URL=${N8N_URL}
 #     restart: always
+
+secrets:
+  ts_authkey_adguard_home:
+    file: "${HOMELAB_SECRETS_DIRECTORY:?set the host secret directory}/ts_authkey_adguard_home"
+  ts_authkey_beszel:
+    file: "${HOMELAB_SECRETS_DIRECTORY:?set the host secret directory}/ts_authkey_beszel"
+  ts_authkey_node_red:
+    file: "${HOMELAB_SECRETS_DIRECTORY:?set the host secret directory}/ts_authkey_node_red"
+  ts_authkey_litellm:
+    file: "${HOMELAB_SECRETS_DIRECTORY:?set the host secret directory}/ts_authkey_litellm"
+  ts_authkey_open_webui:
+    file: "${HOMELAB_SECRETS_DIRECTORY:?set the host secret directory}/ts_authkey_open_webui"
+  postgres_password:
+    file: "${HOMELAB_SECRETS_DIRECTORY:?set the host secret directory}/postgres_password"
+  open_webui_secret_key:
+    file: "${HOMELAB_SECRETS_DIRECTORY:?set the host secret directory}/open_webui_secret_key"
 
 networks:
   dockervlan:
