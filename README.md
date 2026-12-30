@@ -145,3 +145,19 @@ docker exec open-webui-ts tailscale serve status
 
 Serve keeps its settings in the existing sidecar state volume. Check the UI login and an existing-model chat
 over the tailnet HTTPS URL. The app continues to use its existing LiteLLM virtual key and PostgreSQL volume.
+
+## Beszel Hub UI over Tailscale
+
+The Beszel sidecar proxies HTTPS to `http://beszel-hub:8090` on their private Docker bridge. The hub keeps
+its existing LAN attachment and agent configuration, and the sidecar uses the existing `DNS_IP` setting.
+
+Verify that the effective tailnet policy grants TCP 443 to `tag:svc-beszel` only for the intended users.
+Deploy the signed Compose release and run the updated DSM firewall reconciliation task. Check the existing
+Serve route, or configure it if missing or pointing to a different target:
+
+```sh
+docker exec beszel-hub-ts tailscale serve status
+docker exec beszel-hub-ts tailscale serve --bg --https=443 http://beszel-hub:8090
+```
+
+Open the Beszel tailnet URL and confirm the UI loads and existing agents are still connected.

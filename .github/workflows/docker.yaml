@@ -117,6 +117,7 @@ jobs:
           bash .github/scripts/test-litellm-tailnet.sh
           bash .github/scripts/test-node-red-tailnet.sh
           bash .github/scripts/test-open-webui-tailnet.sh
+          bash .github/scripts/test-beszel-tailnet.sh
 
       - name: Validate release targets
         run: |
@@ -136,10 +137,11 @@ jobs:
             --env-file .env.ci \
             -f docker-compose.homelab.yaml \
             -f docker-compose.homelab.ci.yaml \
-            up -d --wait --wait-timeout 240 litellm-ts open-webui open-webui-ts node-red node-red-ts
+            up -d --wait --wait-timeout 240 litellm-ts open-webui open-webui-ts node-red node-red-ts beszel-hub beszel-hub-ts
           bash .github/scripts/test-litellm-tailnet.sh --runtime
           bash .github/scripts/test-node-red-tailnet.sh --runtime
           bash .github/scripts/test-open-webui-tailnet.sh --runtime
+          bash .github/scripts/test-beszel-tailnet.sh --runtime
 
       - name: Run dynamic integration tests
         run: |

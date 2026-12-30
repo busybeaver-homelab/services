@@ -265,6 +265,7 @@ services:
   beszel-hub-ts:
     container_name: beszel-hub-ts
     <<: *tailscale-sidecar
+    dns: "${DNS_IP:?DNS_IP is required}"
     environment:
       TS_AUTHKEY: ${TS_AUTHKEY_BESZEL:?TS_AUTHKEY_BESZEL is required}
       TS_AUTH_ONCE: "true"

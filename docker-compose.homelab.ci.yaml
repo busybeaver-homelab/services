@@ -31,6 +31,8 @@ services:
   beszel-hub-ts:
     entrypoint: ["tailscaled", "--tun=userspace-networking"]
     devices: []
+    healthcheck:
+      test: ["CMD", "test", "-S", "/var/run/tailscale/tailscaled.sock"]
 
   node-red-ts:
     entrypoint: ["tailscaled", "--tun=userspace-networking"]
