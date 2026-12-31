@@ -167,3 +167,42 @@ docker exec beszel-hub-ts tailscale serve --bg --https=443 http://beszel-hub:809
 ```
 
 Open the Beszel tailnet URL and confirm the UI loads and existing agents are still connected.
+
+## Magpie over Tailscale
+
+Magpie's browser UI uses private Tailscale HTTPS. The app publishes no LAN ports. The sidecar reaches
+`http://magpie:3430` on `magpie_bridge`, which also provides outbound access for sign-in and inference.
+Only LiteLLM and Magpie join `magpie_internal`. LiteLLM calls `http://magpie:3425/v1` on that bridge with a
+scoped Magpie gateway key. Open WebUI and coding clients continue to use LiteLLM.
+
+Before deploying the signed release:
+
+1. Set `TS_AUTHKEY_MAGPIE` through the private secret workflow and use a non-ephemeral key for
+   `tag:type-docker`, `tag:hosting-onpremise`, and `tag:svc-magpie`. Check every matching grant and ACL
+   so only the owner can reach the Magpie node on TCP 443. The web listener can also handle API routes.
+2. Set `MAGPIE_WEB_KEY` to a unique random key of at least 16 characters, for example from
+   `openssl rand -hex 32`. The app can print a bootstrap URL containing the key in its startup logs.
+   Keep the URL and logs private.
+3. Create `magpie/config` on NAS-local storage under `VOLUME_BASE_DIRECTORY`, owned by `65532:65532`
+   with mode `0700`. Provision `tailscale/magpie` as `root:root` with mode `0700`. Preserve both
+   directories on updates. Magpie stores provider sign-ins and gateway keys under `/config`.
+4. Install the signed DSM firewall reconciler with Magpie support. Run the existing reconciliation task
+   after deploying. Verify both private Docker paths and outbound DNS and HTTPS before signing in.
+
+After the sidecar enrolls and HTTPS is enabled in the tailnet, configure Serve:
+
+```sh
+docker exec magpie-ts tailscale serve --bg --https=443 http://magpie:3430
+docker exec magpie-ts tailscale serve status
+```
+
+Open the reported HTTPS host with `/?k=<your-web-key>` to initialize the browser session. In Magpie, enable
+the intended provider and generate a dedicated gateway key for LiteLLM. Scope the key to the model you intend
+to expose. In the LiteLLM Admin UI, add a model with provider model `openai/<exact-Magpie-model-id>`
+and API base `http://magpie:3425/v1`. Set the Magpie gateway key as that model's upstream credential and
+choose a client-facing alias. Check the exact upstream model ID using Magpie's authenticated model list.
+
+Start with ChatGPT/Codex after confirming the plan permits the intended use. Verify a streamed Open WebUI chat
+and a Codex Responses request with a tool call and follow-up. Leave metered fallback disabled. To roll back,
+remove the LiteLLM alias, revoke the Magpie gateway key, and stop the sidecar if needed. Keep the protected
+state volumes for recovery. See the [Magpie Docker documentation](https://usemagpie.ai/docs/docker).

@@ -414,6 +414,7 @@ services:
     networks:
       - postgres_internal
       - ai_network
+      - magpie_internal
 
   litellm-ts:
     container_name: litellm-ts
@@ -434,6 +435,47 @@ services:
     networks:
       - ai_network
       - ts_egress
+
+  magpie:
+    container_name: magpie
+    image: ghcr.io/yetone/magpie:0.1.8055@sha256:26c3c240904e0190554b258e0fd4b3b4b6a07340e44ea2871157ca8043d7e335
+    <<: *hardened-security
+    user: "65532:65532"
+    command: [web, --addr, "0.0.0.0:3430", --no-open]
+    dns: "${DNS_IP:?DNS_IP is required}"
+    environment:
+      MAGPIE_WEB_KEY: "${MAGPIE_WEB_KEY:?MAGPIE_WEB_KEY is required}"
+      DO_NOT_TRACK: "1"
+    volumes:
+      - ${VOLUME_BASE_DIRECTORY:?VOLUME_BASE_DIRECTORY is required}/magpie/config:/config:rw
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777
+    labels:
+      homelab.compose.image-healthcheck: "true"
+    mem_limit: 512m
+    pids_limit: 128
+    networks:
+      - magpie_internal
+      - magpie_bridge
+
+  magpie-ts:
+    container_name: magpie-ts
+    <<: *tailscale-sidecar
+    dns: "${DNS_IP:?DNS_IP is required}"
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY_MAGPIE:?TS_AUTHKEY_MAGPIE is required}
+      TS_AUTH_ONCE: "true"
+      TS_ENABLE_HEALTH_CHECK: "true"
+      TS_EXTRA_ARGS: --advertise-tags=tag:type-docker,tag:hosting-onpremise,tag:svc-magpie
+      TS_HOSTNAME: magpie
+      TS_LOCAL_ADDR_PORT: 127.0.0.1:9002
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "false"
+    volumes:
+      - ${VOLUME_BASE_DIRECTORY:?VOLUME_BASE_DIRECTORY is required}/tailscale/magpie:/var/lib/tailscale:rw
+
+    networks:
+      - magpie_bridge
 
   open-webui:
     container_name: open-webui
@@ -564,6 +606,11 @@ networks:
     driver: bridge
     internal: true
   ai_network:
+    driver: bridge
+  magpie_internal:
+    driver: bridge
+    internal: true
+  magpie_bridge:
     driver: bridge
   ts_egress:
     driver: bridge
