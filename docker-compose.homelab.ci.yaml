@@ -41,6 +41,12 @@ services:
     healthcheck:
       test: ["CMD", "test", "-S", "/var/run/tailscale/tailscaled.sock"]
 
+  magpie-ts:
+    entrypoint: ["tailscaled", "--tun=userspace-networking"]
+    devices: []
+    healthcheck:
+      test: ["CMD", "test", "-S", "/var/run/tailscale/tailscaled.sock"]
+
   open-webui-ts:
     entrypoint: ["tailscaled", "--tun=userspace-networking"]
     devices: []

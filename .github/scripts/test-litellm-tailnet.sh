@@ -78,7 +78,7 @@ if ! "${compose[@]}" config --format json | jq -e '
   ($s["open-webui"].environment.OPENAI_API_KEY | length > 0) and
   $s["open-webui"].depends_on.litellm.condition == "service_healthy" and
   ($s["open-webui"].networks | has("ai_network")) and
-  ($s.litellm.networks | keys == ["ai_network", "postgres_internal"]) and
+  ($s.litellm.networks | keys == ["ai_network", "magpie_internal", "postgres_internal"]) and
   ($s.litellm.environment | (has("UI_USERNAME") or has("UI_PASSWORD")) | not) and
   ($s | has("litellm-ingress") | not) and
   (.networks | has("litellm_internal") | not) and

@@ -49,6 +49,7 @@ run = [
   "bash .github/scripts/test-node-red-tailnet.sh",
   "bash .github/scripts/test-open-webui-tailnet.sh",
   "bash .github/scripts/test-beszel-tailnet.sh",
+  "bash .github/scripts/test-magpie-tailnet.sh",
 ]
 
 [tasks."check:release"]
