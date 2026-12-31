@@ -74,6 +74,15 @@ fi
 
 if ! "${compose[@]}" config --format json | jq -e '
   .services as $s |
+  ($s.litellm.dns | length == 1) and
+  $s.litellm.dns == $s["open-webui"].dns
+' >/dev/null; then
+  printf '%s\n' 'LiteLLM must use the same configured DNS resolver as Open WebUI.' >&2
+  exit 1
+fi
+
+if ! "${compose[@]}" config --format json | jq -e '
+  .services as $s |
   $s["open-webui"].environment.OPENAI_API_BASE_URL == "http://litellm:4000/v1" and
   ($s["open-webui"].environment.OPENAI_API_KEY | length > 0) and
   $s["open-webui"].depends_on.litellm.condition == "service_healthy" and
