@@ -382,6 +382,11 @@ services:
       - "/app/.cache:rw,nosuid,nodev,size=64m,mode=770,uid=${LITELLM_USER:?LITELLM_USER is required},gid=${DOCKER_USER_GROUP:?DOCKER_USER_GROUP is required}"
     volumes:
       - ${VOLUME_BASE_DIRECTORY:?VOLUME_BASE_DIRECTORY is required}/litellm/config.yaml:/app/config.yaml:ro
+      - type: bind
+        source: ${VOLUME_BASE_DIRECTORY:?VOLUME_BASE_DIRECTORY is required}/litellm/chatgpt
+        target: /var/lib/litellm/chatgpt
+        bind:
+          create_host_path: false
     command: ["--config", "/app/config.yaml", "--port", "4000"]
     dns: "${DNS_IP:?DNS_IP is required}"
     environment:
@@ -391,6 +396,7 @@ services:
       LITELLM_SALT_KEY: "${LITELLM_SALT_KEY:?set LITELLM_SALT_KEY (once, never change it)}"
       PRISMA_GENERATE_SKIP: "true"
       STORE_MODEL_IN_DB: "True"
+      CHATGPT_TOKEN_DIR: /var/lib/litellm/chatgpt
       TZ: "${TIMEZONE:?TIMEZONE is required}"
     # the image doesn't define a HEALTHCHECK. "liveliness" (sic) is litellm's actual endpoint name; urlopen raises on non-2xx, so the exit code reflects the result
     healthcheck:
