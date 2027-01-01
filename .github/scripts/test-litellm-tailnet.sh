@@ -8,6 +8,15 @@ compose=(docker compose --env-file .env.ci -f docker-compose.homelab.yaml)
 
 if [[ ${1:-} == --runtime ]]; then
   compose+=(-f docker-compose.homelab.ci.yaml)
+  "${compose[@]}" exec -T litellm python3 -c '
+import os
+import stat
+from pathlib import Path
+
+path = Path(os.environ["CHATGPT_TOKEN_DIR"])
+assert stat.S_IMODE(path.stat().st_mode) == 0o700
+assert os.access(path, os.W_OK)
+'
   # Serve resolves the LiteLLM service name on the shared Docker bridge.
   "${compose[@]}" exec -T litellm-ts wget -q -O /dev/null -T 5 http://litellm:4000/ui/
   api_status=$(
@@ -78,6 +87,18 @@ if ! "${compose[@]}" config --format json | jq -e '
   $s.litellm.dns == $s["open-webui"].dns
 ' >/dev/null; then
   printf '%s\n' 'LiteLLM must use the same configured DNS resolver as Open WebUI.' >&2
+  exit 1
+fi
+
+if ! "${compose[@]}" config --format json | jq -e '
+  .services.litellm as $app |
+  $app.read_only == true and
+  $app.environment.CHATGPT_TOKEN_DIR == "/var/lib/litellm/chatgpt" and
+  ([$app.volumes[] | select(.target == $app.environment.CHATGPT_TOKEN_DIR)] |
+    length == 1 and (.[0] | .type == "bind" and (.source | endswith("/litellm/chatgpt")) and
+      (.read_only != true) and .bind.create_host_path == false))
+' >/dev/null; then
+  printf '%s\n' 'LiteLLM must keep ChatGPT tokens on a pre-provisioned writable bind mount.' >&2
   exit 1
 fi
 

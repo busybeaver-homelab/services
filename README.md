@@ -86,6 +86,17 @@ Verify owner login, the API with a scoped key, and an existing-model conversatio
 ingress quickly, revoke the tailnet grant or stop `litellm-ts`. Restore Compose changes through a signed fix-forward
 release.
 
+### Optional native ChatGPT subscription
+
+Before deploying, create `litellm/chatgpt` under `VOLUME_BASE_DIRECTORY` with mode `0700`, owned by `LITELLM_USER`
+and `DOCKER_USER_GROUP`. An empty directory is sufficient for installations that only use existing providers.
+The mount is writable so LiteLLM can persist each OAuth token refresh. Keep the token file owner-only.
+
+Complete [ChatGPT device sign-in](https://docs.litellm.ai/docs/providers/chatgpt#sign-in-before-starting-the-proxy)
+with the intended account before adding a `chatgpt/` deployment. Give the deployment its own alias and authorize only
+intended callers. Keep the existing Magpie deployments and verify the native alias after a controlled LiteLLM restart.
+Never run a pilot and production from copies of the same refresh token at the same time.
+
 ## Node-RED on the LAN and over Tailscale
 
 Node-RED and its Tailscale sidecar share a dedicated Docker bridge. The sidecar terminates HTTPS on tailnet TCP 443
