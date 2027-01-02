@@ -445,7 +445,7 @@ services:
 
   magpie:
     container_name: magpie
-    image: ghcr.io/yetone/magpie:0.1.8213@sha256:148953bf663f4acb47a12097f228cab0c7edb6eae497b355df5797b0a1408ee7
+    image: ghcr.io/yetone/magpie:0.1.8270@sha256:d9d8ec6ea12ba959a035fcb29502769cc6763ce49dcaa0db63cf27ab95ad5c47
     <<: *hardened-security
     user: "65532:65532"
     command: [web, --addr, "0.0.0.0:3430", --no-open]
